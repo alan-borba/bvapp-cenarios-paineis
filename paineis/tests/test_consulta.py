@@ -154,3 +154,32 @@ class FormatarDataTest(SimpleTestCase):
 
     def test_data_vazia(self):
         self.assertEqual(consulta.formatar_data(""), "")
+
+
+class SituacaoTest(SimpleTestCase):
+    def test_ativo_passa_para_inativo(self):
+        # [RN11] A situação alterna entre Ativo e Inativo
+        self.assertEqual(consulta.nova_situacao("Ativo"), "Inativo")
+
+    def test_inativo_passa_para_ativo(self):
+        self.assertEqual(consulta.nova_situacao("Inativo"), "Ativo")
+
+
+class MotivoParaNaoExcluirTest(SimpleTestCase):
+    def test_painel_de_cooperado_com_outros_paineis_pode_ser_excluido(self):
+        paineis = [painel("PS-0001"), painel("PS-0002")]
+        self.assertEqual(consulta.motivo_para_nao_excluir(paineis[0], paineis, CADASTROS), "")
+
+    def test_unico_painel_de_cooperado_ativo_nao_pode_ser_excluido(self):
+        # [RN13] Não há exclusão física do único painel de um Cooperado ativo
+        paineis = [painel("PS-0001"), painel("PS-0021", cooperado="João Lima")]
+        motivo = consulta.motivo_para_nao_excluir(paineis[1], paineis, CADASTROS)
+        self.assertEqual(
+            motivo,
+            "Exclusão não permitida: o painel PS-0021 é o único vinculado ao Cooperado ativo João Lima.",
+        )
+
+    def test_unico_painel_de_cooperado_inativo_pode_ser_excluido(self):
+        cadastros = {**CADASTROS, "cooperados": [{"nome": "Maria Souza", "ativo": False}]}
+        paineis = [painel("PS-0001")]
+        self.assertEqual(consulta.motivo_para_nao_excluir(paineis[0], paineis, cadastros), "")

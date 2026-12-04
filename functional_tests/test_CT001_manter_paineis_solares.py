@@ -81,6 +81,10 @@ LOCATORS = {
     "detalhe_painel": (By.ID, "detalhe-painel"),
     "btn_voltar": (By.LINK_TEXT, "Voltar"),
     "erro": (By.ID, "erro"),
+    # Confirmação de situação e exclusão
+    "confirmacao": (By.ID, "confirmacao"),
+    "btn_confirmar": (By.XPATH, "//button[contains(., 'Confirmar')]"),
+    "btn_cancelar": (By.LINK_TEXT, "Cancelar"),
     # Campos do formulário
     "numero_serie": (By.NAME, "numero_serie"),
     "marca": (By.NAME, "marca"),
@@ -273,6 +277,13 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         for campo, valor in filtros.items():
             self._preencher(campo, valor)
         self._clicar("btn_filtrar")
+
+    def _paineis_gravados(self):
+        return json.loads(self.arquivo_paineis.read_text(encoding="utf-8"))
+
+    def _acao_na_consulta(self, numero_serie, acao):
+        self._acessar("consulta")
+        self._clicar(self._linha_da_consulta(numero_serie).find_element(By.LINK_TEXT, acao))
 
     # ------------------------------------------------------------------
     # Casos de teste (CT001)
@@ -511,3 +522,146 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         # O ator abre a aba Histórico de Ordens de Serviço e o sistema apresenta
         # as ordens de serviço do painel. [RN9]
         raise NotImplementedError("Faltam os dados de ordens de serviço para preparar o teste.")
+
+    def test_a3_editar_painel(self):
+        """🟠 [A3] - EDITAR PAINEL: Formulário preenchido, troca de Inversor e Cooperado."""
+        painel = self._painel(
+            "PS-0001", "SolarTech", "ST-550", "INV-001", "Maria Souza",
+            data_compra="2026-04-10", garantia_compra="12",
+        )
+        self._gravar_paineis([painel])
+
+        # O ator executa [A1] e seleciona a opção "Editar" do painel.
+        self._acao_na_consulta("PS-0001", "Editar")
+
+        # O sistema exibe o formulário preenchido com os dados atuais, incluindo
+        # Fornecedor e Cooperado. O Número de Série aparece somente para leitura.
+        # [RN10]
+        self.assertEqual(self._find("titulo").text, "Edição de painel solar")
+        numero_serie = self._find("numero_serie")
+        self.assertEqual(numero_serie.get_attribute("value"), "PS-0001")
+        self.assertIsNotNone(numero_serie.get_attribute("readonly"))
+        for campo in ("marca", "modelo", "situacao", "fornecedor", "inversor", "cooperado"):
+            self.assertEqual(Select(self._find(campo)).first_selected_option.text, painel[campo], campo)
+        for campo in ("potencia_pico", "eficiencia", "data_fabricacao", "data_compra", "garantia_compra"):
+            self.assertEqual(self._find(campo).get_attribute("value"), painel[campo], campo)
+
+        # O ator troca o Inversor de INV-001 para INV-003 e o Cooperado para João
+        # Lima, e seleciona "Salvar".
+        self._preencher("inversor", "INV-003")
+        self._preencher("cooperado", "João Lima")
+        self._clicar("btn_salvar")
+
+        # O sistema verifica os dados, grava a alteração e exibe a mensagem
+        # "Dados do painel solar atualizados com sucesso". [RN10]
+        self.assertEqual(self._find("mensagem").text, "Dados do painel solar atualizados com sucesso")
+
+        # O ator verifica na consulta que o painel aparece com o Inversor INV-003,
+        # a Usina Beta e o Cooperado João Lima. [RN3][RN10]
+        self._acessar("consulta")
+        linha = self._linha_da_consulta("PS-0001")
+        self.assertIn("INV-003", linha.text)
+        self.assertIn("Usina Beta", linha.text)
+        self.assertIn("João Lima", linha.text)
+        self.assertEqual(len(self._paineis_gravados()), 1)
+
+    def test_a4_alterar_situacao_do_painel(self):
+        """🟠 [A4] - ALTERAR SITUAÇÃO DO PAINEL: Cancelar, inativar e reativar."""
+        painel = self._painel("PS-0007", "SolarTech", "ST-550", "INV-001", "Maria Souza")
+        self._gravar_paineis([painel])
+
+        # Na consulta, o ator seleciona "Inativar" em um painel Ativo.
+        self._acao_na_consulta("PS-0007", "Inativar")
+
+        # O sistema pede confirmação e identifica o painel pelo Número de Série.
+        # [RN11]
+        self.assertIn("PS-0007", self._find("confirmacao").text)
+
+        # O ator cancela e o painel continua Ativo. [RN11]
+        self._clicar("btn_cancelar")
+        self.assertIn("Ativo", self._linha_da_consulta("PS-0007").text)
+
+        # O ator seleciona "Inativar" de novo e confirma. O painel aparece como
+        # Inativo e os demais dados continuam iguais. [RN11]
+        self._acao_na_consulta("PS-0007", "Inativar")
+        self._clicar("btn_confirmar")
+        self.assertIn("Inativo", self._linha_da_consulta("PS-0007").text)
+        self.assertEqual(self._paineis_gravados(), [{**painel, "situacao": "Inativo"}])
+
+        # O ator seleciona "Ativar" e confirma. O painel volta a aparecer como
+        # Ativo. [RN11]
+        self._acao_na_consulta("PS-0007", "Ativar")
+        self._clicar("btn_confirmar")
+        self.assertIn("Ativo", self._linha_da_consulta("PS-0007").text)
+        self.assertEqual(self._paineis_gravados(), [painel])
+
+    def test_a5_excluir_painel(self):
+        """🟠 [A5] - EXCLUIR PAINEL: Confirmação com o Cooperado e exclusão."""
+        # O painel não tem histórico nem serviço, e a cooperada Maria Souza tem
+        # outro painel cadastrado.
+        ps_0001 = self._painel("PS-0001", "SolarTech", "ST-550", "INV-001", "Maria Souza")
+        ps_0002 = self._painel("PS-0002", "SolarTech", "ST-550", "INV-001", "Maria Souza")
+        self._gravar_paineis([ps_0001, ps_0002])
+
+        # O ator executa [A1] e seleciona a opção "Excluir" do painel.
+        self._acao_na_consulta("PS-0001", "Excluir")
+
+        # O sistema exibe a confirmação com os dados do Cooperado vinculado. [RN12]
+        confirmacao = self._find("confirmacao").text
+        self.assertIn("PS-0001", confirmacao)
+        self.assertIn("Maria Souza", confirmacao)
+
+        # O ator confirma a exclusão.
+        self._clicar("btn_confirmar")
+
+        # O sistema exclui o painel e exibe a mensagem "Painel solar excluído com
+        # sucesso". [RN12]
+        self.assertEqual(self._find("mensagem").text, "Painel solar excluído com sucesso")
+
+        # O ator verifica que o painel não está mais na consulta.
+        self.assertIsNone(self._linha_da_consulta("PS-0001"))
+        self.assertEqual(self._paineis_gravados(), [ps_0002])
+
+    def test_a9_recusar_exclusao_do_unico_painel_de_cooperado_ativo(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Único painel de um Cooperado ativo."""
+        ps_0021 = self._painel("PS-0021", "Alfa Solar", "AS-400", "INV-003", "João Lima")
+        self._gravar_paineis([ps_0021])
+
+        # O ator seleciona "Excluir" no único painel do cooperado ativo João Lima
+        # e confirma.
+        self._acao_na_consulta("PS-0021", "Excluir")
+        self._clicar("btn_confirmar")
+
+        # O sistema não exclui o painel, informa o motivo e o painel continua na
+        # consulta. [RN13]
+        mensagem = self._find("mensagem").text
+        self.assertIn("Exclusão não permitida", mensagem)
+        self.assertIn("João Lima", mensagem)
+        self.assertIsNotNone(self._linha_da_consulta("PS-0021"))
+        self.assertEqual(self._paineis_gravados(), [ps_0021])
+
+    @skip("Pendente: definir quais registros contam como histórico do painel (dúvida 3).")
+    def test_a9_recusar_exclusao_de_painel_com_historico(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Painel com histórico."""
+        # O painel tem histórico registrado. O sistema recusa a exclusão. [RN13]
+        raise NotImplementedError("Falta definir o histórico do painel.")
+
+    @skip("Pendente: o vínculo com serviços depende do módulo de serviços.")
+    def test_a9_recusar_exclusao_de_painel_associado_a_servico(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Painel associado a um serviço."""
+        # O painel está associado a um serviço. O sistema recusa a exclusão. [RN13]
+        raise NotImplementedError("Faltam os dados de serviços para preparar o teste.")
+
+    @skip("Pendente: a aplicação não tem autenticação nem perfis de usuário.")
+    def test_a9_recusar_exclusao_sem_perfil_exigido(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Usuário sem o perfil Administrador ou Gerente."""
+        # O usuário não tem o perfil Administrador ou Gerente. O sistema não
+        # permite a exclusão. [RN13]
+        raise NotImplementedError("Falta o controle de acesso por perfil.")
+
+    @skip("Pendente: definir como simular a falha durante a exclusão.")
+    def test_a9_falha_durante_a_exclusao(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Falha durante a exclusão."""
+        # Ocorre uma falha durante a exclusão. O sistema exibe o motivo, sem
+        # indicar que a exclusão foi concluída. [RN13]
+        raise NotImplementedError("Falta o contrato para simular a falha.")

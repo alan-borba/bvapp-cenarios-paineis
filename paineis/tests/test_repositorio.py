@@ -47,3 +47,18 @@ class RepositorioPaineisTest(SimpleTestCase):
         repositorio.criar({"numero_serie": "PS-0001"})
 
         self.assertIsNone(repositorio.obter("PS-0099"))
+
+    def test_atualizar_troca_os_dados_e_mantem_o_numero_de_serie(self):
+        repositorio.criar({"numero_serie": "PS-0001", "inversor": "INV-001"})
+
+        repositorio.atualizar("PS-0001", {"numero_serie": "OUTRO", "inversor": "INV-003"})
+
+        self.assertEqual(repositorio.listar(), [{"numero_serie": "PS-0001", "inversor": "INV-003"}])
+
+    def test_excluir_remove_so_o_painel_escolhido(self):
+        repositorio.criar({"numero_serie": "PS-0001"})
+        repositorio.criar({"numero_serie": "PS-0002"})
+
+        repositorio.excluir("PS-0001")
+
+        self.assertEqual(repositorio.listar(), [{"numero_serie": "PS-0002"}])
