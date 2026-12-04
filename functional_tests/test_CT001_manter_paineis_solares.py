@@ -285,6 +285,22 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         self._acessar("consulta")
         self._clicar(self._linha_da_consulta(numero_serie).find_element(By.LINK_TEXT, acao))
 
+    def _erro_do_campo(self, campo):
+        return self.browser.find_element(By.ID, f"erro-{campo}").text
+
+    def _inativar(self, lista, chave, valor):
+        # Outro usuário inativa o cadastro enquanto o ator preenche o formulário
+        cadastros = json.loads(self.arquivo_cadastros.read_text(encoding="utf-8"))
+        for item in cadastros[lista]:
+            if item[chave] == valor:
+                item["ativo"] = False
+        self.arquivo_cadastros.write_text(json.dumps(cadastros), encoding="utf-8")
+
+    def _tentar_cadastrar(self, dados):
+        self._acessar("novo")
+        self._preencher_formulario(dados)
+        self._clicar("btn_salvar")
+
     # ------------------------------------------------------------------
     # Casos de teste (CT001)
     # ------------------------------------------------------------------
@@ -665,3 +681,135 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         # Ocorre uma falha durante a exclusão. O sistema exibe o motivo, sem
         # indicar que a exclusão foi concluída. [RN13]
         raise NotImplementedError("Falta o contrato para simular a falha.")
+
+    def test_a6_recusar_cadastro_com_campo_obrigatorio_vazio(self):
+        """🟠 [A6] - RECUSAR CADASTRO COM CAMPO OBRIGATÓRIO VAZIO"""
+        # O ator inicia o cadastro conforme o [FP]. Em tentativas distintas, deixa
+        # vazio um dos campos obrigatórios e seleciona "Salvar".
+        for campo in OBRIGATORIOS:
+            with self.subTest(campo=campo):
+                dados = self._gerar_dados_painel()
+                del dados[campo]
+                if campo == "marca":
+                    # Sem Marca, a lista de Modelo fica vazia
+                    del dados["modelo"]
+                self._tentar_cadastrar(dados)
+
+                # Em cada tentativa, o sistema não grava o painel e exibe um alerta
+                # junto ao campo que ficou vazio. [RN1]
+                self.assertEqual(self._erro_do_campo(campo), "Campo obrigatório.")
+                self.assertEqual(self._paineis_gravados(), [])
+
+        # O ator preenche o campo, seleciona "Salvar" e o painel é gravado com a
+        # mensagem de sucesso. [RN6]
+        self._preencher("cooperado", "Maria Souza")
+        self._clicar("btn_salvar")
+        self.assertEqual(
+            self._find("mensagem").text,
+            "Painel solar cadastrado com sucesso e vinculado ao Cooperado Maria Souza",
+        )
+        self.assertEqual(len(self._paineis_gravados()), 1)
+
+    def test_a7_recusar_numero_de_serie_ou_potencia_invalidos(self):
+        """🟠 [A7] - RECUSAR NÚMERO DE SÉRIE OU POTÊNCIA INVÁLIDOS"""
+        # O ator informa o Número de Série com espaços antes e depois. O painel é
+        # gravado como "PS-0006", sem os espaços. [RN4]
+        self._tentar_cadastrar({**self._gerar_dados_painel(), "numero_serie": "   PS-0006   "})
+        self.assertEqual(self._paineis_gravados()[0]["numero_serie"], "PS-0006")
+
+        # O ator informa um Número de Série com 100 caracteres. O painel é gravado.
+        self._tentar_cadastrar({**self._gerar_dados_painel(), "numero_serie": "A" * 100})
+        self.assertEqual(len(self._paineis_gravados()), 2)
+
+        # Em tentativas distintas, o cadastro é recusado e o sistema informa o
+        # motivo. [RN4]
+        tentativas = (
+            ("numero_serie", "     ", "Campo obrigatório."),
+            ("numero_serie", "B" * 101, "O Número de Série deve ter até 100 caracteres."),
+            ("numero_serie", "PS-0006", "Já existe um painel com este Número de Série."),
+            ("potencia_pico", "0", "A Potência de Pico deve ser maior que zero."),
+            ("potencia_pico", "-10", "A Potência de Pico deve ser maior que zero."),
+            ("potencia_pico", "", "Campo obrigatório."),
+        )
+        for campo, valor, mensagem in tentativas:
+            with self.subTest(campo=campo, valor=valor):
+                self._tentar_cadastrar({**self._gerar_dados_painel(), campo: valor})
+                self.assertEqual(self._erro_do_campo(campo), mensagem)
+                # O painel não é gravado
+                self.assertEqual(len(self._paineis_gravados()), 2)
+
+    def test_a7_modelo_acompanha_a_troca_de_marca(self):
+        """🟠 [A7] - RECUSAR VÍNCULOS INVÁLIDOS: Modelo de outra Marca"""
+        # O ator seleciona a Marca SolarTech e depois troca para Alfa Solar. A
+        # lista de Modelo passa a mostrar só AS-400. [RN2]
+        self._acessar("novo")
+        self._preencher("marca", "SolarTech")
+        self._preencher("marca", "Alfa Solar")
+        self.assertEqual(self._opcoes("modelo"), ["AS-400"])
+
+    def test_a7_recusar_inversor_ou_fornecedor_inativados_antes_de_salvar(self):
+        """🟠 [A7] - RECUSAR VÍNCULOS INVÁLIDOS: Inversor ou Fornecedor inativos"""
+        tentativas = (
+            ("inversor", "inversores", "codigo", "INV-001", "O inversor selecionado está inativo."),
+            ("fornecedor", "fornecedores", "nome", "Fornecedor Sol Ltda", "O fornecedor selecionado está inativo."),
+        )
+        for campo, lista, chave, valor, mensagem in tentativas:
+            with self.subTest(campo=campo):
+                self.arquivo_cadastros.write_text(json.dumps(CADASTROS), encoding="utf-8")
+
+                # O ator seleciona o vínculo e, antes de salvar, outro usuário o
+                # inativa. [RN3]
+                self._acessar("novo")
+                self._preencher_formulario(self._gerar_dados_painel())
+                self._inativar(lista, chave, valor)
+                self._clicar("btn_salvar")
+
+                # O cadastro é recusado e o sistema informa o motivo.
+                self.assertEqual(self._erro_do_campo(campo), mensagem)
+                self.assertEqual(self._paineis_gravados(), [])
+
+    def test_a8_recusar_datas_e_garantias_invalidas(self):
+        """🟠 [A8] - RECUSAR DATAS E GARANTIAS INVÁLIDAS"""
+        # O ator inicia o cadastro conforme o [FP]. Em tentativas distintas, ele
+        # altera só o que está indicado. [RN5]
+        tentativas = (
+            ("garantia_compra", {"garantia_compra": ""}),
+            ("data_compra", {"data_compra": ""}),
+            ("garantia_instalacao", {"garantia_instalacao": ""}),
+            ("data_instalacao", {"data_instalacao": ""}),
+            ("data_compra", {"data_compra": "2099-01-10", "data_instalacao": "2099-01-20",
+                             "data_entrada_operacao": "2099-02-01"}),
+            ("garantia_compra", {"garantia_compra": "-1"}),
+            ("garantia_instalacao", {"garantia_instalacao": "-1"}),
+            ("data_instalacao", {"data_instalacao": "2026-04-05"}),
+            ("data_entrada_operacao", {"data_entrada_operacao": "2026-04-15"}),
+        )
+        for campo, alteracoes in tentativas:
+            with self.subTest(campo=campo, alteracoes=alteracoes):
+                self._tentar_cadastrar({**self._gerar_dados_painel(), **alteracoes})
+
+                # Em cada tentativa, o sistema recusa e o painel não é gravado.
+                self.assertTrue(self._erro_do_campo(campo))
+                self.assertEqual(self._paineis_gravados(), [])
+
+        # O ator deixa vazios todos os dados complementares e o painel é gravado.
+        # [RN5]
+        complementares = dict.fromkeys(
+            ["data_compra", "garantia_compra", "data_instalacao", "garantia_instalacao", "data_entrada_operacao"], ""
+        )
+        dados = {**self._gerar_dados_painel(), "numero_serie": "PS-0008", **complementares}
+        self._tentar_cadastrar(dados)
+        self.assertEqual(len(self._paineis_gravados()), 1)
+
+        # Na edição de um painel, o ator informa uma Data de Compra posterior à
+        # data atual. O sistema recusa a alteração e a Data de Compra anterior é
+        # mantida. [RN5][RN10]
+        self._gravar_paineis([self._painel(
+            "PS-0009", "SolarTech", "ST-550", "INV-001", "Maria Souza",
+            data_compra="2026-04-10", garantia_compra="12",
+        )])
+        self._acao_na_consulta("PS-0009", "Editar")
+        self._preencher("data_compra", "2099-01-10")
+        self._clicar("btn_salvar")
+        self.assertEqual(self._erro_do_campo("data_compra"), "A Data de Compra não pode ser posterior à data atual.")
+        self.assertEqual(self._paineis_gravados()[0]["data_compra"], "2026-04-10")
