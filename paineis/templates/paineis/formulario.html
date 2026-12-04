@@ -1,0 +1,106 @@
+{% extends "paineis/base.html" %}
+
+{% block conteudo %}
+<form method="post">
+  {% csrf_token %}
+
+  <p>
+    <label for="numero_serie">Número de Série *</label>
+    <input type="text" id="numero_serie" name="numero_serie">
+  </p>
+  <p>
+    <label for="marca">Marca *</label>
+    <select id="marca" name="marca">
+      <option value="">Selecione</option>
+      {% for nome in marcas %}<option value="{{ nome }}">{{ nome }}</option>{% endfor %}
+    </select>
+  </p>
+  <p>
+    <label for="modelo">Modelo *</label>
+    <select id="modelo" name="modelo">
+      <option value="">Selecione</option>
+    </select>
+  </p>
+  <p>
+    <label for="potencia_pico">Potência de Pico (Wp) *</label>
+    <input type="number" id="potencia_pico" name="potencia_pico" step="any">
+  </p>
+  <p>
+    <label for="eficiencia">Eficiência (%) *</label>
+    <input type="number" id="eficiencia" name="eficiencia" step="any">
+  </p>
+  <p>
+    <label for="data_fabricacao">Data de Fabricação *</label>
+    <input type="date" id="data_fabricacao" name="data_fabricacao">
+  </p>
+  <p>
+    <label for="situacao">Situação *</label>
+    <select id="situacao" name="situacao">
+      <option value="">Selecione</option>
+      {% for nome in situacoes %}<option value="{{ nome }}">{{ nome }}</option>{% endfor %}
+    </select>
+  </p>
+  <p>
+    <label for="fornecedor">Fornecedor *</label>
+    <select id="fornecedor" name="fornecedor">
+      <option value="">Selecione</option>
+      {% for nome in fornecedores %}<option value="{{ nome }}">{{ nome }}</option>{% endfor %}
+    </select>
+  </p>
+  <p>
+    <label for="inversor">Inversor conectado *</label>
+    <select id="inversor" name="inversor">
+      <option value="">Selecione</option>
+      {% for codigo in inversores %}<option value="{{ codigo }}">{{ codigo }}</option>{% endfor %}
+    </select>
+  </p>
+  <p>
+    <label for="cooperado">Cooperado *</label>
+    <select id="cooperado" name="cooperado">
+      <option value="">Selecione</option>
+      {% for nome in cooperados %}<option value="{{ nome }}">{{ nome }}</option>{% endfor %}
+    </select>
+  </p>
+
+  <fieldset>
+    <legend>Dados complementares</legend>
+    <p>
+      <label for="data_compra">Data de Compra</label>
+      <input type="date" id="data_compra" name="data_compra">
+    </p>
+    <p>
+      <label for="garantia_compra">Garantia de Compra</label>
+      <input type="number" id="garantia_compra" name="garantia_compra" step="any">
+    </p>
+    <p>
+      <label for="data_instalacao">Data de Instalação</label>
+      <input type="date" id="data_instalacao" name="data_instalacao">
+    </p>
+    <p>
+      <label for="garantia_instalacao">Garantia de Instalação</label>
+      <input type="number" id="garantia_instalacao" name="garantia_instalacao" step="any">
+    </p>
+    <p>
+      <label for="data_entrada_operacao">Data de Entrada em Operação</label>
+      <input type="date" id="data_entrada_operacao" name="data_entrada_operacao">
+    </p>
+  </fieldset>
+
+  <button type="submit">Salvar</button>
+</form>
+
+{{ modelos|json_script:"modelos-por-marca" }}
+<script>
+  // [RN2] O Modelo mostra só os modelos da Marca selecionada
+  const modelos = JSON.parse(document.getElementById("modelos-por-marca").textContent);
+  const marca = document.getElementById("marca");
+  const modelo = document.getElementById("modelo");
+
+  marca.addEventListener("change", function () {
+    modelo.innerHTML = '<option value="">Selecione</option>';
+    (modelos[marca.value] || []).forEach(function (nome) {
+      modelo.add(new Option(nome, nome));
+    });
+  });
+</script>
+{% endblock %}

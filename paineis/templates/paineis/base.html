@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ titulo }}</title>
+  </head>
+  <body>
+    <nav>
+      <a href="/paineis/novo/">Novo</a> |
+      <a href="/paineis/">Consultar</a>
+    </nav>
+
+    <h1>{{ titulo }}</h1>
+
+    {% for mensagem in messages %}
+      <p class="mensagem">{{ mensagem }}</p>
+    {% endfor %}
+
+    {% block conteudo %}{% endblock %}
+  </body>
+</html>

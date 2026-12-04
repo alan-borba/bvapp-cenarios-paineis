@@ -1,0 +1,26 @@
+{% extends "paineis/base.html" %}
+
+{% block conteudo %}
+<table id="lista-paineis">
+  <tr>
+    <th>Número de Série</th>
+    <th>Marca</th>
+    <th>Modelo</th>
+    <th>Inversor</th>
+    <th>Cooperado</th>
+    <th>Usina</th>
+    <th>Situação</th>
+  </tr>
+  {% for painel in paineis %}
+  <tr>
+    <td>{{ painel.numero_serie }}</td>
+    <td>{{ painel.marca }}</td>
+    <td>{{ painel.modelo }}</td>
+    <td>{{ painel.inversor }}</td>
+    <td>{{ painel.cooperado }}</td>
+    <td>{{ painel.usina }}</td>
+    <td>{{ painel.situacao }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
