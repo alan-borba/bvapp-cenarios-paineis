@@ -25,6 +25,7 @@ import json
 import os
 import tempfile
 from pathlib import Path
+from unittest import skip
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings
@@ -67,6 +68,17 @@ LOCATORS = {
     "menu_consultar": (By.LINK_TEXT, "Consultar"),
     "btn_salvar": (By.XPATH, "//button[contains(., 'Salvar')]"),
     "lista_paineis": (By.ID, "lista-paineis"),
+    # Consulta e visualização
+    "btn_filtrar": (By.XPATH, "//button[contains(., 'Filtrar')]"),
+    "info_paginacao": (By.ID, "info-paginacao"),
+    "sem_resultados": (By.ID, "sem-resultados"),
+    "proxima_pagina": (By.LINK_TEXT, "Próxima"),
+    "ordenar_numero_serie": (By.LINK_TEXT, "Número de Série"),
+    "usina": (By.NAME, "usina"),
+    "por_pagina": (By.NAME, "por_pagina"),
+    "detalhe_painel": (By.ID, "detalhe-painel"),
+    "btn_voltar": (By.LINK_TEXT, "Voltar"),
+    "erro": (By.ID, "erro"),
     # Campos do formulário
     "numero_serie": (By.NAME, "numero_serie"),
     "marca": (By.NAME, "marca"),
@@ -204,6 +216,54 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         return None
 
     # ------------------------------------------------------------------
+    # Pré-condições da consulta [A1][A2]
+    # ------------------------------------------------------------------
+
+    def _painel(self, numero_serie, marca, modelo, inversor, cooperado, **outros):
+        painel = {
+            "numero_serie": numero_serie,
+            "marca": marca,
+            "modelo": modelo,
+            "potencia_pico": "550",
+            "eficiencia": "21.3",
+            "data_fabricacao": "2026-03-10",
+            "situacao": "Ativo",
+            "fornecedor": "Fornecedor Sol Ltda",
+            "inversor": inversor,
+            "cooperado": cooperado,
+            "data_compra": "",
+            "garantia_compra": "",
+            "data_instalacao": "",
+            "garantia_instalacao": "",
+            "data_entrada_operacao": "",
+        }
+        painel.update(outros)
+        return painel
+
+    def _gravar_paineis(self, paineis):
+        self.arquivo_paineis.write_text(json.dumps(paineis), encoding="utf-8")
+
+    def _cadastrar_15_paineis(self):
+        # De PS-0101 a PS-0112: SolarTech, INV-001 (Usina Alfa), Maria Souza.
+        # De PS-0113 a PS-0115: Alfa Solar, INV-003 (Usina Beta), João Lima.
+        paineis = []
+        for numero in range(101, 116):
+            if numero <= 112:
+                paineis.append(self._painel(f"PS-0{numero}", "SolarTech", "ST-550", "INV-001", "Maria Souza"))
+            else:
+                paineis.append(self._painel(f"PS-0{numero}", "Alfa Solar", "AS-400", "INV-003", "João Lima"))
+        self._gravar_paineis(paineis)
+
+    def _numeros_na_consulta(self):
+        linhas = self._find("lista_paineis").find_elements(By.CSS_SELECTOR, "tr.painel")
+        return [linha.find_element(By.TAG_NAME, "td").text for linha in linhas]
+
+    def _filtrar(self, **filtros):
+        for campo, valor in filtros.items():
+            self._preencher(campo, valor)
+        self._find("btn_filtrar").click()
+
+    # ------------------------------------------------------------------
     # Casos de teste (CT001)
     # ------------------------------------------------------------------
 
@@ -275,3 +335,168 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         self.assertIn("INV-001", linha.text)
         self.assertIn("Usina Alfa", linha.text)
         self.assertIn("Maria Souza", linha.text)
+
+    def test_a1_colunas_e_ordem_padrao(self):
+        """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Colunas e ordem padrão."""
+        self._cadastrar_15_paineis()
+
+        # O ator acessa a consulta de painéis solares.
+        self._acessar("consulta")
+
+        # O sistema exibe a lista com as colunas Número de Série, Marca, Modelo,
+        # Inversor, Cooperado, Usina e Situação. A lista vem em ordem decrescente
+        # de inclusão: o último painel cadastrado aparece primeiro. [RN7]
+        cabecalhos = [th.text for th in self._find("lista_paineis").find_elements(By.TAG_NAME, "th")]
+        self.assertEqual(
+            cabecalhos[:7],
+            ["Número de Série", "Marca", "Modelo", "Inversor", "Cooperado", "Usina", "Situação"],
+        )
+        self.assertEqual(self._numeros_na_consulta()[0], "PS-0115")
+
+    def test_a1_paginacao(self):
+        """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Paginação de 10 e Todos."""
+        self._cadastrar_15_paineis()
+        self._acessar("consulta")
+
+        # O ator escolhe 10 por página. O sistema exibe 10 painéis e informa a
+        # página 1 de 2, o total de 15 registros e 10 por página. [RN8]
+        self._filtrar(por_pagina="10")
+        self.assertEqual(len(self._numeros_na_consulta()), 10)
+        self.assertEqual(self._find("info_paginacao").text, "Página 1 de 2 - 15 registros - 10 por página")
+
+        # O ator vai para a página 2 e o sistema exibe os 5 painéis restantes.
+        self._find("proxima_pagina").click()
+        self.assertEqual(len(self._numeros_na_consulta()), 5)
+        self.assertEqual(self._find("info_paginacao").text, "Página 2 de 2 - 15 registros - 10 por página")
+
+        # O ator escolhe "Todos" e o sistema exibe os 15 painéis em uma página. [RN8]
+        self._filtrar(por_pagina="Todos")
+        self.assertEqual(len(self._numeros_na_consulta()), 15)
+
+    def test_a1_ordenar_por_coluna(self):
+        """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Ordenação pela coluna Número de Série."""
+        self._cadastrar_15_paineis()
+        self._acessar("consulta")
+
+        # O ator seleciona a coluna Número de Série e o sistema reordena a lista
+        # pelo Número de Série. [RN7]
+        self._find("ordenar_numero_serie").click()
+        numeros = self._numeros_na_consulta()
+        self.assertEqual(numeros, sorted(numeros))
+        self.assertEqual(numeros[0], "PS-0101")
+
+    def test_a1_filtros(self):
+        """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Filtros, combinação e ausência de resultados."""
+        self._cadastrar_15_paineis()
+
+        # O ator aplica o filtro Usina = Usina Beta. O sistema exibe só os painéis
+        # dos inversores dessa Usina: PS-0113, PS-0114 e PS-0115. [RN8]
+        with self.subTest("Usina Beta"):
+            self._acessar("consulta")
+            self._filtrar(usina="Usina Beta")
+            self.assertEqual(sorted(self._numeros_na_consulta()), ["PS-0113", "PS-0114", "PS-0115"])
+
+        # O ator troca o filtro para Usina = Usina Alfa, com 10 por página, e vai
+        # para a página 2. O sistema exibe 2 painéis da Usina Alfa e mantém o
+        # filtro aplicado. [RN8]
+        with self.subTest("Usina Alfa na página 2"):
+            self._acessar("consulta")
+            self._filtrar(usina="Usina Alfa", por_pagina="10")
+            self._find("proxima_pagina").click()
+            self.assertEqual(len(self._numeros_na_consulta()), 2)
+            for linha in self._find("lista_paineis").find_elements(By.CSS_SELECTOR, "tr.painel"):
+                self.assertIn("Usina Alfa", linha.text)
+            self.assertEqual(Select(self._find("usina")).first_selected_option.text, "Usina Alfa")
+            self.assertEqual(self._find("info_paginacao").text, "Página 2 de 2 - 12 registros - 10 por página")
+
+        # O ator aplica Marca = SolarTech e Cooperado = João Lima. Nenhum painel
+        # atende aos dois filtros e o sistema indica que não há resultados. [RN8]
+        with self.subTest("Marca SolarTech e Cooperado João Lima"):
+            self._acessar("consulta")
+            self._filtrar(marca="SolarTech", cooperado="João Lima")
+            self.assertEqual(self._numeros_na_consulta(), [])
+            self.assertEqual(self._find("sem_resultados").text, "Nenhum painel encontrado.")
+
+        # O ator aplica Inversor = INV-005. O sistema indica que não há
+        # resultados. [RN8]
+        with self.subTest("Inversor INV-005"):
+            self._acessar("consulta")
+            self._filtrar(inversor="INV-005")
+            self.assertEqual(self._numeros_na_consulta(), [])
+            self.assertEqual(self._find("sem_resultados").text, "Nenhum painel encontrado.")
+
+    @skip("Pendente: definir como simular a indisponibilidade do serviço que fornece a lista.")
+    def test_a1_falha_ao_obter_a_lista(self):
+        """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Falha ao obter a lista."""
+        # O ator acessa a consulta com o serviço da lista indisponível. O sistema
+        # indica a falha, sem apresentá-la como lista vazia. [RN8]
+        raise NotImplementedError("Não há serviço separado para a lista nesta aplicação.")
+
+    def test_a2_visualizar_painel(self):
+        """🟠 [A2] - VISUALIZAR PAINEL: Dados do painel, abrir e fechar sem alterar."""
+        painel = self._painel(
+            "PS-0007", "SolarTech", "ST-550", "INV-001", "Maria Souza",
+            data_compra="2026-04-10", garantia_compra="12",
+            data_instalacao="2026-04-20", garantia_instalacao="24",
+            data_entrada_operacao="2026-05-01",
+        )
+        self._gravar_paineis([painel])
+
+        # O ator executa [A1] e seleciona a opção "Ver" do painel.
+        self._acessar("consulta")
+        self._linha_da_consulta("PS-0007").find_element(By.LINK_TEXT, "Ver").click()
+
+        # O sistema apresenta Número de Série, Potência, Modelo, Fabricante,
+        # Fornecedor, Usina, Situação, Cooperado, Data de Compra, Garantia de
+        # Compra, Data de Instalação, Garantia de Instalação e Data de Entrada em
+        # Operação. [RN9]
+        esperado = {
+            "Número de Série": "PS-0007",
+            "Potência": "550 Wp",
+            "Modelo": "ST-550",
+            "Fabricante": "SolarTech",
+            "Fornecedor": "Fornecedor Sol Ltda",
+            "Usina": "Usina Alfa",
+            "Situação": "Ativo",
+            "Cooperado": "Maria Souza",
+            "Data de Compra": "10/04/2026",
+            "Garantia de Compra": "12",
+            "Data de Instalação": "20/04/2026",
+            "Garantia de Instalação": "24",
+            "Data de Entrada em Operação": "01/05/2026",
+        }
+        detalhe = self._find("detalhe_painel")
+        nomes = [dt.text for dt in detalhe.find_elements(By.TAG_NAME, "dt")]
+        valores = [dd.text for dd in detalhe.find_elements(By.TAG_NAME, "dd")]
+        self.assertEqual(dict(zip(nomes, valores)), esperado)
+
+        # O ator volta para a consulta, abre o mesmo painel de novo e verifica que
+        # os dados continuam iguais. [RN9]
+        self._find("btn_voltar").click()
+        self._linha_da_consulta("PS-0007").find_element(By.LINK_TEXT, "Ver").click()
+        detalhe = self._find("detalhe_painel")
+        valores_de_novo = [dd.text for dd in detalhe.find_elements(By.TAG_NAME, "dd")]
+        self.assertEqual(valores_de_novo, valores)
+        self.assertEqual(json.loads(self.arquivo_paineis.read_text(encoding="utf-8")), [painel])
+
+    def test_a2_painel_excluido_depois_de_carregar_a_lista(self):
+        """🟠 [A2] - VISUALIZAR PAINEL: Painel excluído depois de a lista ser carregada."""
+        ps_0007 = self._painel("PS-0007", "SolarTech", "ST-550", "INV-001", "Maria Souza")
+        ps_0008 = self._painel("PS-0008", "SolarTech", "ST-550", "INV-001", "Maria Souza")
+        self._gravar_paineis([ps_0007, ps_0008])
+        self._acessar("consulta")
+
+        # Com a lista já aberta, outro usuário exclui um painel. O ator seleciona
+        # esse painel e o sistema informa que ele não foi encontrado, sem mostrar
+        # dados de outro painel. [RN9]
+        self._gravar_paineis([ps_0007])
+        self._linha_da_consulta("PS-0008").find_element(By.LINK_TEXT, "Ver").click()
+        self.assertEqual(self._find("erro").text, "Painel solar não encontrado.")
+        self.assertNotIn("PS-0007", self.browser.find_element(By.TAG_NAME, "body").text)
+
+    @skip("Pendente: o histórico de ordens de serviço depende do módulo de ordens de serviço.")
+    def test_a2_historico_de_ordens_de_servico(self):
+        """🟠 [A2] - VISUALIZAR PAINEL: Aba Histórico de Ordens de Serviço."""
+        # O ator abre a aba Histórico de Ordens de Serviço e o sistema apresenta
+        # as ordens de serviço do painel. [RN9]
+        raise NotImplementedError("Faltam os dados de ordens de serviço para preparar o teste.")

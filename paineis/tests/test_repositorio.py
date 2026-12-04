@@ -36,3 +36,14 @@ class RepositorioPaineisTest(SimpleTestCase):
 
         numeros = [painel["numero_serie"] for painel in repositorio.listar()]
         self.assertEqual(numeros, ["PS-0001", "PS-0002"])
+
+    def test_obter_painel_pelo_numero_de_serie(self):
+        repositorio.criar({"numero_serie": "PS-0001"})
+        repositorio.criar({"numero_serie": "PS-0002"})
+
+        self.assertEqual(repositorio.obter("PS-0002"), {"numero_serie": "PS-0002"})
+
+    def test_obter_painel_inexistente_retorna_none(self):
+        repositorio.criar({"numero_serie": "PS-0001"})
+
+        self.assertIsNone(repositorio.obter("PS-0099"))
