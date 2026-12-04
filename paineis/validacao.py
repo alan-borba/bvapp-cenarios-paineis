@@ -44,24 +44,32 @@ def validar_potencia(potencia):
     return ""
 
 
+def _buscar(lista, chave, valor):
+    # Procura o cadastro pelo nome ou código; None se não existir
+    for item in lista:
+        if item[chave] == valor:
+            return item
+    return None
+
+
 def validar_vinculos(dados, cadastros):
     # [RN2][RN3] Marca e Modelo, Fornecedor e Inversor ativos
     erros = {}
-    fabricante = next((f for f in cadastros["fabricantes"] if f["nome"] == dados["marca"]), None)
+    fabricante = _buscar(cadastros["fabricantes"], "nome", dados["marca"])
     if fabricante is None or not fabricante["ativo"]:
         erros["marca"] = "Selecione uma marca ativa."
     elif dados["modelo"] not in fabricante["modelos"]:
         erros["modelo"] = "Selecione um modelo da marca escolhida."
 
-    fornecedor = next((f for f in cadastros["fornecedores"] if f["nome"] == dados["fornecedor"]), None)
+    fornecedor = _buscar(cadastros["fornecedores"], "nome", dados["fornecedor"])
     if fornecedor is None or not fornecedor["ativo"]:
         erros["fornecedor"] = "O fornecedor selecionado está inativo."
 
-    inversor = next((i for i in cadastros["inversores"] if i["codigo"] == dados["inversor"]), None)
+    inversor = _buscar(cadastros["inversores"], "codigo", dados["inversor"])
     if inversor is None or not inversor["ativo"]:
         erros["inversor"] = "O inversor selecionado está inativo."
 
-    if dados["cooperado"] not in [c["nome"] for c in cadastros["cooperados"]]:
+    if _buscar(cadastros["cooperados"], "nome", dados["cooperado"]) is None:
         erros["cooperado"] = "Selecione um cooperado cadastrado."
     return erros
 

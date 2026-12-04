@@ -43,6 +43,11 @@ def _formulario(request, titulo, cadastros, painel=None, edicao=False, erros=Non
     return render(request, "paineis/formulario.html", contexto)
 
 
+def _dados_do_formulario(request):
+    # [RN4] Valores enviados, sem os espaços no início e no fim
+    return validacao.normalizar({campo: request.POST.get(campo, "") for campo in CAMPOS})
+
+
 def _nao_encontrado(request, titulo):
     # [RN9] Painel inexistente ou excluído: aviso, sem dados de outro registro
     contexto = {"titulo": titulo, "erro": "Painel solar não encontrado."}
@@ -53,7 +58,7 @@ def pagina_inclusao_painel(request):
     cadastros = repositorio.ler_cadastros()
 
     if request.method == "POST":
-        painel = validacao.normalizar({campo: request.POST.get(campo, "") for campo in CAMPOS})
+        painel = _dados_do_formulario(request)
         erros = validacao.validar_painel(painel, cadastros, repositorio.listar())
         if erros:
             # O formulário volta com os dados informados e o alerta de cada campo
@@ -137,7 +142,7 @@ def edicao_painel(request, numero_serie):
     cadastros = repositorio.ler_cadastros()
 
     if request.method == "POST":
-        dados = validacao.normalizar({campo: request.POST.get(campo, "") for campo in CAMPOS})
+        dados = _dados_do_formulario(request)
         dados["numero_serie"] = numero_serie
         erros = validacao.validar_painel(dados, cadastros, repositorio.listar(), edicao=True)
         if erros:
