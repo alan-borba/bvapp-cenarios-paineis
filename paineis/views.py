@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.shortcuts import redirect, render
 
-from . import consulta, repositorio
+from . import consulta, repositorio, validacao
 
 CAMPOS = [
     "numero_serie", "marca", "modelo", "potencia_pico", "eficiencia",
@@ -26,12 +26,13 @@ ROTULOS = {
 }
 
 
-def _formulario(request, titulo, cadastros, painel=None, edicao=False):
+def _formulario(request, titulo, cadastros, painel=None, edicao=False, erros=None):
     # Inclusão e edição usam o mesmo formulário
     contexto = {
         "titulo": titulo,
         "edicao": edicao,
         "painel": painel or {},
+        "erros": erros or {},
         "marcas": consulta.marcas_ativas(cadastros),
         "modelos": consulta.modelos_por_marca(cadastros),
         "situacoes": ["Ativo", "Inativo"],
@@ -52,7 +53,11 @@ def pagina_inclusao_painel(request):
     cadastros = repositorio.ler_cadastros()
 
     if request.method == "POST":
-        painel = {campo: request.POST.get(campo, "") for campo in CAMPOS}
+        painel = validacao.normalizar({campo: request.POST.get(campo, "") for campo in CAMPOS})
+        erros = validacao.validar_painel(painel, cadastros, repositorio.listar())
+        if erros:
+            # O formulário volta com os dados informados e o alerta de cada campo
+            return _formulario(request, "Inclusão de painel solar", cadastros, painel, erros=erros)
         repositorio.criar(painel)
         messages.success(
             request,
@@ -132,7 +137,12 @@ def edicao_painel(request, numero_serie):
     cadastros = repositorio.ler_cadastros()
 
     if request.method == "POST":
-        dados = {campo: request.POST.get(campo, "") for campo in CAMPOS}
+        dados = validacao.normalizar({campo: request.POST.get(campo, "") for campo in CAMPOS})
+        dados["numero_serie"] = numero_serie
+        erros = validacao.validar_painel(dados, cadastros, repositorio.listar(), edicao=True)
+        if erros:
+            # [RN10] A alteração é recusada e os dados gravados continuam os mesmos
+            return _formulario(request, "Edição de painel solar", cadastros, dados, edicao=True, erros=erros)
         repositorio.atualizar(numero_serie, dados)
         messages.success(request, "Dados do painel solar atualizados com sucesso")
         return redirect("/paineis/")

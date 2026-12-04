@@ -7,6 +7,7 @@
   <p>
     <label for="numero_serie">Número de Série *</label>
     <input type="text" id="numero_serie" name="numero_serie" value="{{ painel.numero_serie }}"{% if edicao %} readonly{% endif %}>
+    {% if erros.numero_serie %}<span class="erro" id="erro-numero_serie">{{ erros.numero_serie }}</span>{% endif %}
   </p>
   <p>
     <label for="marca">Marca *</label>
@@ -14,24 +15,29 @@
       <option value="">Selecione</option>
       {% for nome in marcas %}<option value="{{ nome }}"{% if nome == painel.marca %} selected{% endif %}>{{ nome }}</option>{% endfor %}
     </select>
+    {% if erros.marca %}<span class="erro" id="erro-marca">{{ erros.marca }}</span>{% endif %}
   </p>
   <p>
     <label for="modelo">Modelo *</label>
     <select id="modelo" name="modelo">
       <option value="">Selecione</option>
     </select>
+    {% if erros.modelo %}<span class="erro" id="erro-modelo">{{ erros.modelo }}</span>{% endif %}
   </p>
   <p>
     <label for="potencia_pico">Potência de Pico (Wp) *</label>
     <input type="number" id="potencia_pico" name="potencia_pico" step="any" value="{{ painel.potencia_pico }}">
+    {% if erros.potencia_pico %}<span class="erro" id="erro-potencia_pico">{{ erros.potencia_pico }}</span>{% endif %}
   </p>
   <p>
     <label for="eficiencia">Eficiência (%) *</label>
     <input type="number" id="eficiencia" name="eficiencia" step="any" value="{{ painel.eficiencia }}">
+    {% if erros.eficiencia %}<span class="erro" id="erro-eficiencia">{{ erros.eficiencia }}</span>{% endif %}
   </p>
   <p>
     <label for="data_fabricacao">Data de Fabricação *</label>
     <input type="date" id="data_fabricacao" name="data_fabricacao" value="{{ painel.data_fabricacao }}">
+    {% if erros.data_fabricacao %}<span class="erro" id="erro-data_fabricacao">{{ erros.data_fabricacao }}</span>{% endif %}
   </p>
   <p>
     <label for="situacao">Situação *</label>
@@ -39,6 +45,7 @@
       <option value="">Selecione</option>
       {% for nome in situacoes %}<option value="{{ nome }}"{% if nome == painel.situacao %} selected{% endif %}>{{ nome }}</option>{% endfor %}
     </select>
+    {% if erros.situacao %}<span class="erro" id="erro-situacao">{{ erros.situacao }}</span>{% endif %}
   </p>
   <p>
     <label for="fornecedor">Fornecedor *</label>
@@ -46,6 +53,7 @@
       <option value="">Selecione</option>
       {% for nome in fornecedores %}<option value="{{ nome }}"{% if nome == painel.fornecedor %} selected{% endif %}>{{ nome }}</option>{% endfor %}
     </select>
+    {% if erros.fornecedor %}<span class="erro" id="erro-fornecedor">{{ erros.fornecedor }}</span>{% endif %}
   </p>
   <p>
     <label for="inversor">Inversor conectado *</label>
@@ -53,6 +61,7 @@
       <option value="">Selecione</option>
       {% for codigo in inversores %}<option value="{{ codigo }}"{% if codigo == painel.inversor %} selected{% endif %}>{{ codigo }}</option>{% endfor %}
     </select>
+    {% if erros.inversor %}<span class="erro" id="erro-inversor">{{ erros.inversor }}</span>{% endif %}
   </p>
   <p>
     <label for="cooperado">Cooperado *</label>
@@ -60,6 +69,7 @@
       <option value="">Selecione</option>
       {% for nome in cooperados %}<option value="{{ nome }}"{% if nome == painel.cooperado %} selected{% endif %}>{{ nome }}</option>{% endfor %}
     </select>
+    {% if erros.cooperado %}<span class="erro" id="erro-cooperado">{{ erros.cooperado }}</span>{% endif %}
   </p>
 
   <fieldset>
@@ -67,22 +77,27 @@
     <p>
       <label for="data_compra">Data de Compra</label>
       <input type="date" id="data_compra" name="data_compra" value="{{ painel.data_compra }}">
+      {% if erros.data_compra %}<span class="erro" id="erro-data_compra">{{ erros.data_compra }}</span>{% endif %}
     </p>
     <p>
       <label for="garantia_compra">Garantia de Compra</label>
       <input type="number" id="garantia_compra" name="garantia_compra" step="any" value="{{ painel.garantia_compra }}">
+      {% if erros.garantia_compra %}<span class="erro" id="erro-garantia_compra">{{ erros.garantia_compra }}</span>{% endif %}
     </p>
     <p>
       <label for="data_instalacao">Data de Instalação</label>
       <input type="date" id="data_instalacao" name="data_instalacao" value="{{ painel.data_instalacao }}">
+      {% if erros.data_instalacao %}<span class="erro" id="erro-data_instalacao">{{ erros.data_instalacao }}</span>{% endif %}
     </p>
     <p>
       <label for="garantia_instalacao">Garantia de Instalação</label>
       <input type="number" id="garantia_instalacao" name="garantia_instalacao" step="any" value="{{ painel.garantia_instalacao }}">
+      {% if erros.garantia_instalacao %}<span class="erro" id="erro-garantia_instalacao">{{ erros.garantia_instalacao }}</span>{% endif %}
     </p>
     <p>
       <label for="data_entrada_operacao">Data de Entrada em Operação</label>
       <input type="date" id="data_entrada_operacao" name="data_entrada_operacao" value="{{ painel.data_entrada_operacao }}">
+      {% if erros.data_entrada_operacao %}<span class="erro" id="erro-data_entrada_operacao">{{ erros.data_entrada_operacao }}</span>{% endif %}
     </p>
   </fieldset>
 
