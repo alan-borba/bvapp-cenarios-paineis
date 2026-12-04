@@ -22,19 +22,13 @@ Autor:
 """
 
 import json
-import os
-import tempfile
-from pathlib import Path
 from unittest import skip
 
-from django.contrib.staticfiles.testing import StaticLiveServerTestCase
-from django.test import override_settings
 from faker import Faker
-from selenium import webdriver
-from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import Select, WebDriverWait
+from selenium.webdriver.support.ui import Select
+
+from .base import PaineisSolaresTestCase
 
 # Pré-condições do cenário
 CADASTROS = {
@@ -128,38 +122,17 @@ OBRIGATORIOS = (
 )
 
 
-def build_driver():
-    options = webdriver.ChromeOptions()
-    if os.getenv("HEADLESS"):
-        options.add_argument("--headless=new")
-    return webdriver.Chrome(options=options)
-
-
-class ManterPaineisSolaresTest(StaticLiveServerTestCase):
+class ManterPaineisSolaresTest(PaineisSolaresTestCase):
     """Testes funcionais do cenário CT001 - Manter painéis solares."""
 
-    # O projeto não usa banco de dados: os painéis ficam em arquivo JSON.
-    databases = []
+    CADASTROS = CADASTROS
+    ROUTES = ROUTES
+    LOCATORS = LOCATORS
 
     def setUp(self):
-        # Arquivos JSON temporários para não alterar os dados da aplicação
-        pasta = Path(tempfile.mkdtemp())
-        self.arquivo_paineis = pasta / "paineis.json"
-        self.arquivo_cadastros = pasta / "cadastros.json"
-        self.arquivo_paineis.write_text("[]", encoding="utf-8")
-        self.arquivo_cadastros.write_text(json.dumps(CADASTROS), encoding="utf-8")
-        configuracao = override_settings(
-            PAINEIS_ARQUIVO=self.arquivo_paineis,
-            CADASTROS_ARQUIVO=self.arquivo_cadastros,
-        )
-        configuracao.enable()
-        self.addCleanup(configuracao.disable)
-
+        super().setUp()
         self.fake = Faker("pt_BR")
         self.fake.seed_instance(2026)
-
-        self.browser = build_driver()
-        self.addCleanup(self.browser.quit)
 
     # ------------------------------------------------------------------
     # Massa de teste
@@ -187,21 +160,6 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
     # ------------------------------------------------------------------
     # Interação com a interface
     # ------------------------------------------------------------------
-
-    def _acessar(self, rota):
-        self.browser.get(self.live_server_url + ROUTES[rota])
-
-    def _find(self, chave):
-        return self.browser.find_element(*LOCATORS[chave])
-
-    def _clicar(self, alvo):
-        # Clica e espera a próxima página carregar, para não ler a página antiga
-        elemento = self._find(alvo) if isinstance(alvo, str) else alvo
-        pagina_atual = self.browser.find_element(By.TAG_NAME, "html")
-        elemento.click()
-        WebDriverWait(self.browser, 5, ignored_exceptions=[WebDriverException]).until(
-            EC.staleness_of(pagina_atual)
-        )
 
     def _opcoes(self, campo):
         select = Select(self._find(campo))
@@ -231,43 +189,8 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         return None
 
     # ------------------------------------------------------------------
-    # Pré-condições da consulta [A1][A2]
+    # Apoio aos fluxos alternativos
     # ------------------------------------------------------------------
-
-    def _painel(self, numero_serie, marca, modelo, inversor, cooperado, **outros):
-        painel = {
-            "numero_serie": numero_serie,
-            "marca": marca,
-            "modelo": modelo,
-            "potencia_pico": "550",
-            "eficiencia": "21.3",
-            "data_fabricacao": "2026-03-10",
-            "situacao": "Ativo",
-            "fornecedor": "Fornecedor Sol Ltda",
-            "inversor": inversor,
-            "cooperado": cooperado,
-            "data_compra": "",
-            "garantia_compra": "",
-            "data_instalacao": "",
-            "garantia_instalacao": "",
-            "data_entrada_operacao": "",
-        }
-        painel.update(outros)
-        return painel
-
-    def _gravar_paineis(self, paineis):
-        self.arquivo_paineis.write_text(json.dumps(paineis), encoding="utf-8")
-
-    def _cadastrar_15_paineis(self):
-        # De PS-0101 a PS-0112: SolarTech, INV-001 (Usina Alfa), Maria Souza.
-        # De PS-0113 a PS-0115: Alfa Solar, INV-003 (Usina Beta), João Lima.
-        paineis = []
-        for numero in range(101, 116):
-            if numero <= 112:
-                paineis.append(self._painel(f"PS-0{numero}", "SolarTech", "ST-550", "INV-001", "Maria Souza"))
-            else:
-                paineis.append(self._painel(f"PS-0{numero}", "Alfa Solar", "AS-400", "INV-003", "João Lima"))
-        self._gravar_paineis(paineis)
 
     def _numeros_na_consulta(self):
         linhas = self._find("lista_paineis").find_elements(By.CSS_SELECTOR, "tr.painel")
@@ -277,9 +200,6 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         for campo, valor in filtros.items():
             self._preencher(campo, valor)
         self._clicar("btn_filtrar")
-
-    def _paineis_gravados(self):
-        return json.loads(self.arquivo_paineis.read_text(encoding="utf-8"))
 
     def _acao_na_consulta(self, numero_serie, acao):
         self._acessar("consulta")
@@ -515,7 +435,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         detalhe = self._find("detalhe_painel")
         valores_de_novo = [dd.text for dd in detalhe.find_elements(By.TAG_NAME, "dd")]
         self.assertEqual(valores_de_novo, valores)
-        self.assertEqual(json.loads(self.arquivo_paineis.read_text(encoding="utf-8")), [painel])
+        self.assertEqual(self._paineis_gravados(), [painel])
 
     def test_a2_painel_excluido_depois_de_carregar_a_lista(self):
         """🟠 [A2] - VISUALIZAR PAINEL: Painel excluído depois de a lista ser carregada."""
