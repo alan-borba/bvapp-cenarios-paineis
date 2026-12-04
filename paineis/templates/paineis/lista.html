@@ -39,7 +39,12 @@
     <td>{{ painel.cooperado }}</td>
     <td>{{ painel.usina }}</td>
     <td>{{ painel.situacao }}</td>
-    <td><a href="/paineis/{{ painel.numero_serie|urlencode }}/">Ver</a></td>
+    <td>
+      <a href="/paineis/{{ painel.numero_serie|urlencode }}/">Ver</a>
+      <a href="/paineis/{{ painel.numero_serie|urlencode }}/editar/">Editar</a>
+      <a href="/paineis/{{ painel.numero_serie|urlencode }}/situacao/">{% if painel.situacao == "Ativo" %}Inativar{% else %}Ativar{% endif %}</a>
+      <a href="/paineis/{{ painel.numero_serie|urlencode }}/excluir/">Excluir</a>
+    </td>
   </tr>
   {% endfor %}
 </table>

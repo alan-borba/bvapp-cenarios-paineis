@@ -99,3 +99,21 @@ def formatar_data(data):
         return ""
     ano, mes, dia = data.split("-")
     return f"{dia}/{mes}/{ano}"
+
+
+def nova_situacao(situacao):
+    # [RN11] A situação alterna entre Ativo e Inativo
+    return "Inativo" if situacao == "Ativo" else "Ativo"
+
+
+def motivo_para_nao_excluir(painel, paineis, cadastros):
+    # [RN13] Não há exclusão física do único painel de um Cooperado ativo
+    cooperado = painel["cooperado"]
+    ativo = any(c["nome"] == cooperado and c["ativo"] for c in cadastros["cooperados"])
+    quantidade = len([p for p in paineis if p["cooperado"] == cooperado])
+    if ativo and quantidade == 1:
+        return (
+            f"Exclusão não permitida: o painel {painel['numero_serie']} é o único "
+            f"vinculado ao Cooperado ativo {cooperado}."
+        )
+    return ""

@@ -36,3 +36,17 @@ def obter(numero_serie):
         if painel["numero_serie"] == numero_serie:
             return painel
     return None
+
+
+def atualizar(numero_serie, dados):
+    paineis = listar()
+    for indice, painel in enumerate(paineis):
+        if painel["numero_serie"] == numero_serie:
+            # [RN10] O Número de Série não muda na edição
+            paineis[indice] = {**dados, "numero_serie": numero_serie}
+    _gravar(paineis)
+
+
+def excluir(numero_serie):
+    paineis = [painel for painel in listar() if painel["numero_serie"] != numero_serie]
+    _gravar(paineis)

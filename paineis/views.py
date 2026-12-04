@@ -111,3 +111,77 @@ def detalhe_painel(request, numero_serie):
     ]
     contexto = {"titulo": f"Painel solar {painel['numero_serie']}", "dados": dados}
     return render(request, "paineis/detalhe.html", contexto)
+
+
+def edicao_painel(request, numero_serie):
+    painel = repositorio.obter(numero_serie)
+    if painel is None:
+        contexto = {"titulo": "Edição de painel solar", "erro": "Painel solar não encontrado."}
+        return render(request, "paineis/erro.html", contexto, status=404)
+
+    cadastros = repositorio.ler_cadastros()
+
+    if request.method == "POST":
+        dados = {campo: request.POST.get(campo, "") for campo in CAMPOS}
+        repositorio.atualizar(numero_serie, dados)
+        messages.success(request, "Dados do painel solar atualizados com sucesso")
+        return redirect("/paineis/")
+
+    contexto = {
+        "titulo": "Edição de painel solar",
+        "edicao": True,
+        "painel": painel,
+        "marcas": consulta.marcas_ativas(cadastros),
+        "modelos": consulta.modelos_por_marca(cadastros),
+        "situacoes": ["Ativo", "Inativo"],
+        "fornecedores": consulta.fornecedores_ativos(cadastros),
+        "inversores": consulta.inversores_ativos(cadastros),
+        "cooperados": consulta.cooperados(cadastros),
+    }
+    return render(request, "paineis/formulario.html", contexto)
+
+
+def situacao_painel(request, numero_serie):
+    painel = repositorio.obter(numero_serie)
+    if painel is None:
+        contexto = {"titulo": "Situação do painel solar", "erro": "Painel solar não encontrado."}
+        return render(request, "paineis/erro.html", contexto, status=404)
+
+    nova = consulta.nova_situacao(painel["situacao"])
+
+    if request.method == "POST":
+        repositorio.atualizar(numero_serie, {**painel, "situacao": nova})
+        messages.success(request, f"Situação do painel {numero_serie} alterada para {nova}")
+        return redirect("/paineis/")
+
+    # [RN11] A confirmação identifica o painel pelo Número de Série
+    contexto = {
+        "titulo": "Situação do painel solar",
+        "pergunta": f"Deseja alterar a situação do painel {numero_serie} de {painel['situacao']} para {nova}?",
+    }
+    return render(request, "paineis/confirmar.html", contexto)
+
+
+def exclusao_painel(request, numero_serie):
+    painel = repositorio.obter(numero_serie)
+    if painel is None:
+        contexto = {"titulo": "Exclusão de painel solar", "erro": "Painel solar não encontrado."}
+        return render(request, "paineis/erro.html", contexto, status=404)
+
+    if request.method == "POST":
+        cadastros = repositorio.ler_cadastros()
+        motivo = consulta.motivo_para_nao_excluir(painel, repositorio.listar(), cadastros)
+        if motivo:
+            messages.error(request, motivo)
+        else:
+            repositorio.excluir(numero_serie)
+            messages.success(request, "Painel solar excluído com sucesso")
+        return redirect("/paineis/")
+
+    # [RN12] A confirmação mostra o Cooperado vinculado
+    contexto = {
+        "titulo": "Exclusão de painel solar",
+        "pergunta": f"Deseja excluir o painel {numero_serie}?",
+        "detalhe": f"Cooperado vinculado: {painel['cooperado']}",
+    }
+    return render(request, "paineis/confirmar.html", contexto)

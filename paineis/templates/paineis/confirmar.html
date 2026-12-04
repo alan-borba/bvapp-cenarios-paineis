@@ -1,0 +1,14 @@
+{% extends "paineis/base.html" %}
+
+{% block conteudo %}
+<div id="confirmacao">
+  <p>{{ pergunta }}</p>
+  {% if detalhe %}<p>{{ detalhe }}</p>{% endif %}
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  <button type="submit">Confirmar</button>
+  <a href="/paineis/">Cancelar</a>
+</form>
+{% endblock %}
