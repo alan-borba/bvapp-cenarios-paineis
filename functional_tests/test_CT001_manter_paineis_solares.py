@@ -31,8 +31,10 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings
 from faker import Faker
 from selenium import webdriver
+from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import Select
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import Select, WebDriverWait
 
 # Pré-condições do cenário
 CADASTROS = {
@@ -188,6 +190,15 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
     def _find(self, chave):
         return self.browser.find_element(*LOCATORS[chave])
 
+    def _clicar(self, alvo):
+        # Clica e espera a próxima página carregar, para não ler a página antiga
+        elemento = self._find(alvo) if isinstance(alvo, str) else alvo
+        pagina_atual = self.browser.find_element(By.TAG_NAME, "html")
+        elemento.click()
+        WebDriverWait(self.browser, 5, ignored_exceptions=[WebDriverException]).until(
+            EC.staleness_of(pagina_atual)
+        )
+
     def _opcoes(self, campo):
         select = Select(self._find(campo))
         return [opcao.text for opcao in select.options if opcao.get_attribute("value")]
@@ -261,7 +272,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
     def _filtrar(self, **filtros):
         for campo, valor in filtros.items():
             self._preencher(campo, valor)
-        self._find("btn_filtrar").click()
+        self._clicar("btn_filtrar")
 
     # ------------------------------------------------------------------
     # Casos de teste (CT001)
@@ -313,7 +324,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         self._preencher_formulario(dados)
 
         # Ao concluir, ele seleciona "Salvar".
-        self._find("btn_salvar").click()
+        self._clicar("btn_salvar")
 
         # O sistema verifica os dados, grava o painel e exibe a página de
         # inclusão novamente com a mensagem "Painel solar cadastrado com sucesso
@@ -325,7 +336,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         )
 
         # O ator seleciona "Consultar" no menu.
-        self._find("menu_consultar").click()
+        self._clicar("menu_consultar")
 
         # O sistema exibe a consulta de painéis solares. O ator verifica que o
         # painel cadastrado está na lista, com a Usina Alfa herdada do Inversor
@@ -365,7 +376,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         self.assertEqual(self._find("info_paginacao").text, "Página 1 de 2 - 15 registros - 10 por página")
 
         # O ator vai para a página 2 e o sistema exibe os 5 painéis restantes.
-        self._find("proxima_pagina").click()
+        self._clicar("proxima_pagina")
         self.assertEqual(len(self._numeros_na_consulta()), 5)
         self.assertEqual(self._find("info_paginacao").text, "Página 2 de 2 - 15 registros - 10 por página")
 
@@ -380,7 +391,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
 
         # O ator seleciona a coluna Número de Série e o sistema reordena a lista
         # pelo Número de Série. [RN7]
-        self._find("ordenar_numero_serie").click()
+        self._clicar("ordenar_numero_serie")
         numeros = self._numeros_na_consulta()
         self.assertEqual(numeros, sorted(numeros))
         self.assertEqual(numeros[0], "PS-0101")
@@ -402,7 +413,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         with self.subTest("Usina Alfa na página 2"):
             self._acessar("consulta")
             self._filtrar(usina="Usina Alfa", por_pagina="10")
-            self._find("proxima_pagina").click()
+            self._clicar("proxima_pagina")
             self.assertEqual(len(self._numeros_na_consulta()), 2)
             for linha in self._find("lista_paineis").find_elements(By.CSS_SELECTOR, "tr.painel"):
                 self.assertIn("Usina Alfa", linha.text)
@@ -444,7 +455,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
 
         # O ator executa [A1] e seleciona a opção "Ver" do painel.
         self._acessar("consulta")
-        self._linha_da_consulta("PS-0007").find_element(By.LINK_TEXT, "Ver").click()
+        self._clicar(self._linha_da_consulta("PS-0007").find_element(By.LINK_TEXT, "Ver"))
 
         # O sistema apresenta Número de Série, Potência, Modelo, Fabricante,
         # Fornecedor, Usina, Situação, Cooperado, Data de Compra, Garantia de
@@ -472,8 +483,8 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
 
         # O ator volta para a consulta, abre o mesmo painel de novo e verifica que
         # os dados continuam iguais. [RN9]
-        self._find("btn_voltar").click()
-        self._linha_da_consulta("PS-0007").find_element(By.LINK_TEXT, "Ver").click()
+        self._clicar("btn_voltar")
+        self._clicar(self._linha_da_consulta("PS-0007").find_element(By.LINK_TEXT, "Ver"))
         detalhe = self._find("detalhe_painel")
         valores_de_novo = [dd.text for dd in detalhe.find_elements(By.TAG_NAME, "dd")]
         self.assertEqual(valores_de_novo, valores)
@@ -490,7 +501,7 @@ class ManterPaineisSolaresTest(StaticLiveServerTestCase):
         # esse painel e o sistema informa que ele não foi encontrado, sem mostrar
         # dados de outro painel. [RN9]
         self._gravar_paineis([ps_0007])
-        self._linha_da_consulta("PS-0008").find_element(By.LINK_TEXT, "Ver").click()
+        self._clicar(self._linha_da_consulta("PS-0008").find_element(By.LINK_TEXT, "Ver"))
         self.assertEqual(self._find("erro").text, "Painel solar não encontrado.")
         self.assertNotIn("PS-0007", self.browser.find_element(By.TAG_NAME, "body").text)
 

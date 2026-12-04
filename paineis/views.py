@@ -62,12 +62,8 @@ def consulta_paineis(request):
     except ValueError:
         numero_pagina = 1
 
-    paineis = []
-    for painel in consulta.filtrar(repositorio.listar(), cadastros, valores):
-        # [RN3] A Usina é herdada do Inversor conectado
-        usina = consulta.usina_do_inversor(cadastros, painel["inversor"])
-        paineis.append({**painel, "usina": usina})
-    paineis = consulta.ordenar(paineis, ordem)
+    paineis = consulta.filtrar(repositorio.listar(), cadastros, valores)
+    paineis = consulta.ordenar(consulta.com_usina(paineis, cadastros), ordem)
     pagina = consulta.paginar(paineis, numero_pagina, por_pagina)
 
     opcoes = consulta.opcoes_de_filtro(cadastros)

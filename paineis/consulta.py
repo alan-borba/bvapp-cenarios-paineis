@@ -31,6 +31,12 @@ def usina_do_inversor(cadastros, codigo):
             return inversor["usina"]
     return ""
 
+
+def com_usina(paineis, cadastros):
+    # [RN3] A Usina é herdada do Inversor conectado
+    return [{**painel, "usina": usina_do_inversor(cadastros, painel["inversor"])} for painel in paineis]
+
+
 # Consulta de painéis [RN7][RN8]
 
 FILTROS = ["marca", "modelo", "cooperado", "usina", "fornecedor", "inversor"]
@@ -48,24 +54,20 @@ def opcoes_de_filtro(cadastros):
     }
 
 
+def _valor_para_filtro(painel, campo, cadastros):
+    if campo == "usina":
+        return usina_do_inversor(cadastros, painel["inversor"])
+    return painel.get(campo, "")
+
+
 def filtrar(paineis, cadastros, filtros):
     # Os filtros preenchidos se somam: o painel precisa atender a todos.
-    resultado = []
-    for painel in paineis:
-        atende = True
-        for campo in FILTROS:
-            valor = filtros.get(campo, "")
-            if not valor:
-                continue
-            if campo == "usina":
-                atual = usina_do_inversor(cadastros, painel["inversor"])
-            else:
-                atual = painel.get(campo, "")
-            if atual != valor:
-                atende = False
-        if atende:
-            resultado.append(painel)
-    return resultado
+    preenchidos = {campo: filtros[campo] for campo in FILTROS if filtros.get(campo)}
+    return [
+        painel
+        for painel in paineis
+        if all(_valor_para_filtro(painel, campo, cadastros) == valor for campo, valor in preenchidos.items())
+    ]
 
 
 def ordenar(paineis, coluna):
