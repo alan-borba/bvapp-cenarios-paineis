@@ -23,6 +23,8 @@
   <button type="submit">Filtrar</button>
 </form>
 
+<p><a href="/paineis/exportar/?{{ parametros }}">Exportar CSV</a></p>
+
 <table id="lista-paineis">
   <tr>
     {% for coluna, rotulo in colunas %}

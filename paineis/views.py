@@ -1,9 +1,10 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
-from . import consulta, repositorio, validacao
+from . import consulta, exportacao, repositorio, validacao
 
 CAMPOS = [
     "numero_serie", "marca", "modelo", "potencia_pico", "eficiencia",
@@ -107,6 +108,19 @@ def consulta_paineis(request):
         "parametros_sem_ordem": urlencode({**valores, "por_pagina": por_pagina}),
     }
     return render(request, "paineis/lista.html", contexto)
+
+
+def exportar_paineis(request):
+    # [RN3][RN4] Todos os painéis que atendem aos filtros, sem a paginação
+    cadastros = repositorio.ler_cadastros()
+    valores = {campo: request.GET.get(campo, "") for campo in consulta.FILTROS}
+    paineis = consulta.filtrar(repositorio.listar(), cadastros, valores)
+    paineis = consulta.ordenar(consulta.com_usina(paineis, cadastros), request.GET.get("ordem", ""))
+
+    # O BOM no início faz o Excel reconhecer os acentos
+    resposta = HttpResponse("\ufeff" + exportacao.gerar_csv(paineis), content_type="text/csv; charset=utf-8")
+    resposta["Content-Disposition"] = 'attachment; filename="paineis-solares.csv"'
+    return resposta
 
 
 def detalhe_painel(request, numero_serie):
