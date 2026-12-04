@@ -29,3 +29,10 @@ def criar(painel):
     paineis = listar()
     paineis.append(painel)
     _gravar(paineis)
+
+
+def obter(numero_serie):
+    for painel in listar():
+        if painel["numero_serie"] == numero_serie:
+            return painel
+    return None

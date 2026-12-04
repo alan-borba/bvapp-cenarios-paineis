@@ -1,18 +1,37 @@
 {% extends "paineis/base.html" %}
 
 {% block conteudo %}
+<form method="get">
+  <input type="hidden" name="ordem" value="{{ ordem }}">
+  {% for filtro in filtros %}
+    <label for="{{ filtro.campo }}">{{ filtro.rotulo }}</label>
+    <select id="{{ filtro.campo }}" name="{{ filtro.campo }}">
+      <option value="">Todos</option>
+      {% for opcao in filtro.opcoes %}
+        <option value="{{ opcao }}" {% if opcao == filtro.valor %}selected{% endif %}>{{ opcao }}</option>
+      {% endfor %}
+    </select>
+  {% endfor %}
+
+  <label for="por_pagina">Por página</label>
+  <select id="por_pagina" name="por_pagina">
+    {% for opcao in opcoes_por_pagina %}
+      <option value="{{ opcao }}" {% if opcao == por_pagina %}selected{% endif %}>{{ opcao }}</option>
+    {% endfor %}
+  </select>
+
+  <button type="submit">Filtrar</button>
+</form>
+
 <table id="lista-paineis">
   <tr>
-    <th>Número de Série</th>
-    <th>Marca</th>
-    <th>Modelo</th>
-    <th>Inversor</th>
-    <th>Cooperado</th>
-    <th>Usina</th>
-    <th>Situação</th>
+    {% for coluna, rotulo in colunas %}
+      <th><a href="?{{ parametros_sem_ordem }}&ordem={{ coluna }}">{{ rotulo }}</a></th>
+    {% endfor %}
+    <th>Ações</th>
   </tr>
-  {% for painel in paineis %}
-  <tr>
+  {% for painel in pagina.itens %}
+  <tr class="painel">
     <td>{{ painel.numero_serie }}</td>
     <td>{{ painel.marca }}</td>
     <td>{{ painel.modelo }}</td>
@@ -20,7 +39,23 @@
     <td>{{ painel.cooperado }}</td>
     <td>{{ painel.usina }}</td>
     <td>{{ painel.situacao }}</td>
+    <td><a href="/paineis/{{ painel.numero_serie|urlencode }}/">Ver</a></td>
   </tr>
   {% endfor %}
 </table>
+
+{% if not pagina.itens %}
+  <p id="sem-resultados">Nenhum painel encontrado.</p>
+{% endif %}
+
+<p id="info-paginacao">Página {{ pagina.numero }} de {{ pagina.total_paginas }} - {{ pagina.total_registros }} registros - {{ por_pagina }} por página</p>
+
+<p>
+  {% if pagina.numero > 1 %}
+    <a href="?{{ parametros }}&pagina={{ pagina.numero|add:-1 }}">Anterior</a>
+  {% endif %}
+  {% if pagina.numero < pagina.total_paginas %}
+    <a href="?{{ parametros }}&pagina={{ pagina.numero|add:1 }}">Próxima</a>
+  {% endif %}
+</p>
 {% endblock %}

@@ -1,0 +1,12 @@
+{% extends "paineis/base.html" %}
+
+{% block conteudo %}
+<dl id="detalhe-painel">
+  {% for nome, valor in dados %}
+    <dt>{{ nome }}</dt>
+    <dd>{{ valor }}</dd>
+  {% endfor %}
+</dl>
+
+<a href="/paineis/">Voltar</a>
+{% endblock %}
