@@ -1,0 +1,21 @@
+{
+  "fabricantes": [
+    {"nome": "SolarTech", "ativo": true, "modelos": ["ST-550", "ST-600"]},
+    {"nome": "Alfa Solar", "ativo": true, "modelos": ["AS-400"]},
+    {"nome": "Brisa Painéis", "ativo": true, "modelos": ["BP-300"]},
+    {"nome": "Velha Energia", "ativo": false, "modelos": ["VE-100"]}
+  ],
+  "fornecedores": [
+    {"nome": "Fornecedor Sol Ltda", "ativo": true}
+  ],
+  "inversores": [
+    {"codigo": "INV-001", "usina": "Usina Alfa", "ativo": true},
+    {"codigo": "INV-003", "usina": "Usina Beta", "ativo": true},
+    {"codigo": "INV-005", "usina": "Usina Gama", "ativo": true},
+    {"codigo": "INV-009", "usina": "Usina Alfa", "ativo": false}
+  ],
+  "cooperados": [
+    {"nome": "Maria Souza", "ativo": true},
+    {"nome": "João Lima", "ativo": true}
+  ]
+}
