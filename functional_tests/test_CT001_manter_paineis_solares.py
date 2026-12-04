@@ -14,8 +14,13 @@ Requisitos:
 Ator:
 - Usuário do BVapp com acesso à gestão de painéis solares
 
-Testes funcionais automatizados a partir de `CT001_manter_paineis_solares.py`,
-com Selenium WebDriver e Faker.
+Pré-condições:
+- Fabricantes ativos: Alfa Solar (modelo AS-400), Brisa Painéis (BP-300)
+  e SolarTech (ST-550 e ST-600). Fabricante inativo: Velha Energia (VE-100).
+- Fornecedor ativo: Fornecedor Sol Ltda.
+- Inversores ativos: INV-001 (Usina Alfa), INV-003 (Usina Beta) e
+  INV-005 (Usina Gama). Inversor inativo: INV-009 (Usina Alfa).
+- Cooperados ativos: Maria Souza e João Lima.
 
 Autor:
 - Alan Borba
@@ -30,7 +35,10 @@ from selenium.webdriver.support.ui import Select
 
 from .base import PaineisSolaresTestCase
 
-# Pré-condições do cenário
+# Pré-condições do cabeçalho, no formato do arquivo dados/cadastros.json.
+# Antes de cada teste, a base (base.py) grava este conteúdo num arquivo
+# temporário. "ativo": False é o que deixa Velha Energia e INV-009 fora das
+# listas do formulário.
 CADASTROS = {
     "fabricantes": [
         {"nome": "SolarTech", "ativo": True, "modelos": ["ST-550", "ST-600"]},
@@ -226,12 +234,25 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
     # ------------------------------------------------------------------
 
     def test_fp_cadastrar_painel_e_consultar_na_listagem(self):
-        """🟢 [FP] - FLUXO PRINCIPAL: Cadastro de painel solar e consulta na listagem."""
+        """🟢 [FP] - FLUXO PRINCIPAL: CADASTRAR PAINEL SOLAR"""
         dados = self._gerar_dados_painel()
 
         # O ator acessa a página de inclusão de painel solar. Ele verifica que o
         # título da página é "Inclusão de painel solar" e que existem os campos,
         # com * nos obrigatórios: [RN1]
+        # - Número de Série*
+        # - Marca*
+        # - Modelo*
+        # - Potência de Pico (Wp)*
+        # - Eficiência (%)*
+        # - Data de Fabricação*
+        # - Situação*
+        # - Fornecedor*
+        # - Inversor conectado*
+        # - Cooperado*
+        # - Data de Compra, Garantia de Compra, Data de Instalação, Garantia de
+        #   Instalação e Data de Entrada em Operação (dados complementares) [RN5]
+        # - Botão "Salvar"
         self._acessar("novo")
         self.assertEqual(self._find("titulo").text, "Inclusão de painel solar")
 
@@ -267,15 +288,15 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
 
         # O ator preenche os demais campos com os dados do painel, seleciona o
         # Inversor INV-001 e a cooperada Maria Souza, e informa os dados
-        # complementares de compra, instalação e entrada em operação.
+        # complementares de compra, instalação e entrada em operação. [A6][A8]
         self._preencher_formulario(dados)
 
-        # Ao concluir, ele seleciona "Salvar".
+        # Ao concluir, ele seleciona "Salvar". [A6][A7][A8]
         self._clicar("btn_salvar")
 
-        # O sistema verifica os dados, grava o painel e exibe a página de
-        # inclusão novamente com a mensagem "Painel solar cadastrado com sucesso
-        # e vinculado ao Cooperado Maria Souza". [RN6]
+        # O sistema verifica os dados [RN1][RN3][RN4][RN5], grava o painel e exibe
+        # a página de inclusão novamente com a mensagem "Painel solar cadastrado
+        # com sucesso e vinculado ao Cooperado Maria Souza". [RN6]
         self.assertEqual(self._find("titulo").text, "Inclusão de painel solar")
         self.assertEqual(
             self._find("mensagem").text,
@@ -296,6 +317,10 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
 
     def test_a1_colunas_e_ordem_padrao(self):
         """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Colunas e ordem padrão."""
+        # Estão cadastrados 15 painéis, de PS-0101 a PS-0115. De PS-0101 a PS-0112:
+        # Marca SolarTech, Inversor INV-001 (Usina Alfa), cooperada Maria Souza.
+        # De PS-0113 a PS-0115: Marca Alfa Solar, Inversor INV-003 (Usina Beta),
+        # cooperado João Lima.
         self._cadastrar_15_paineis()
 
         # O ator acessa a consulta de painéis solares.
@@ -313,6 +338,7 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
 
     def test_a1_paginacao(self):
         """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Paginação de 10 e Todos."""
+        # Estão cadastrados os 15 painéis do primeiro teste do [A1].
         self._cadastrar_15_paineis()
         self._acessar("consulta")
 
@@ -333,6 +359,7 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
 
     def test_a1_ordenar_por_coluna(self):
         """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Ordenação pela coluna Número de Série."""
+        # Estão cadastrados os 15 painéis do primeiro teste do [A1].
         self._cadastrar_15_paineis()
         self._acessar("consulta")
 
@@ -345,6 +372,7 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
 
     def test_a1_filtros(self):
         """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Filtros, combinação e ausência de resultados."""
+        # Estão cadastrados os 15 painéis do primeiro teste do [A1].
         self._cadastrar_15_paineis()
 
         # O ator aplica o filtro Usina = Usina Beta. O sistema exibe só os painéis
@@ -386,8 +414,8 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
     @skip("Pendente: definir como simular a indisponibilidade do serviço que fornece a lista.")
     def test_a1_falha_ao_obter_a_lista(self):
         """🟠 [A1] - CONSULTAR, FILTRAR, ORDENAR E PAGINAR: Falha ao obter a lista."""
-        # O ator acessa a consulta com o serviço da lista indisponível. O sistema
-        # indica a falha, sem apresentá-la como lista vazia. [RN8]
+        # Pendente: o ator acessa a consulta com o serviço da lista indisponível.
+        # O sistema indica a falha, sem apresentá-la como lista vazia. [RN8]
         raise NotImplementedError("Não há serviço separado para a lista nesta aplicação.")
 
     def test_a2_visualizar_painel(self):
@@ -455,8 +483,8 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
     @skip("Pendente: o histórico de ordens de serviço depende do módulo de ordens de serviço.")
     def test_a2_historico_de_ordens_de_servico(self):
         """🟠 [A2] - VISUALIZAR PAINEL: Aba Histórico de Ordens de Serviço."""
-        # O ator abre a aba Histórico de Ordens de Serviço e o sistema apresenta
-        # as ordens de serviço do painel. [RN9]
+        # Pendente: o ator abre a aba Histórico de Ordens de Serviço e o sistema
+        # apresenta as ordens de serviço do painel. [RN9]
         raise NotImplementedError("Faltam os dados de ordens de serviço para preparar o teste.")
 
     def test_a3_editar_painel(self):
@@ -488,8 +516,8 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
         self._preencher("cooperado", "João Lima")
         self._clicar("btn_salvar")
 
-        # O sistema verifica os dados, grava a alteração e exibe a mensagem
-        # "Dados do painel solar atualizados com sucesso". [RN10]
+        # O sistema verifica os dados [RN1][RN3][RN4][RN5], grava a alteração e
+        # exibe a mensagem "Dados do painel solar atualizados com sucesso". [RN10]
         self.assertEqual(self._find("mensagem").text, "Dados do painel solar atualizados com sucesso")
 
         # O ator verifica na consulta que o painel aparece com o Inversor INV-003,
@@ -558,50 +586,6 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
         self.assertIsNone(self._linha_da_consulta("PS-0001"))
         self.assertEqual(self._paineis_gravados(), [ps_0002])
 
-    def test_a9_recusar_exclusao_do_unico_painel_de_cooperado_ativo(self):
-        """🟠 [A9] - RECUSAR EXCLUSÃO: Único painel de um Cooperado ativo."""
-        ps_0021 = self._painel("PS-0021", "Alfa Solar", "AS-400", "INV-003", "João Lima")
-        self._gravar_paineis([ps_0021])
-
-        # O ator seleciona "Excluir" no único painel do cooperado ativo João Lima
-        # e confirma.
-        self._acao_na_consulta("PS-0021", "Excluir")
-        self._clicar("btn_confirmar")
-
-        # O sistema não exclui o painel, informa o motivo e o painel continua na
-        # consulta. [RN13]
-        mensagem = self._find("mensagem").text
-        self.assertIn("Exclusão não permitida", mensagem)
-        self.assertIn("João Lima", mensagem)
-        self.assertIsNotNone(self._linha_da_consulta("PS-0021"))
-        self.assertEqual(self._paineis_gravados(), [ps_0021])
-
-    @skip("Pendente: definir quais registros contam como histórico do painel (dúvida 3).")
-    def test_a9_recusar_exclusao_de_painel_com_historico(self):
-        """🟠 [A9] - RECUSAR EXCLUSÃO: Painel com histórico."""
-        # O painel tem histórico registrado. O sistema recusa a exclusão. [RN13]
-        raise NotImplementedError("Falta definir o histórico do painel.")
-
-    @skip("Pendente: o vínculo com serviços depende do módulo de serviços.")
-    def test_a9_recusar_exclusao_de_painel_associado_a_servico(self):
-        """🟠 [A9] - RECUSAR EXCLUSÃO: Painel associado a um serviço."""
-        # O painel está associado a um serviço. O sistema recusa a exclusão. [RN13]
-        raise NotImplementedError("Faltam os dados de serviços para preparar o teste.")
-
-    @skip("Pendente: a aplicação não tem autenticação nem perfis de usuário.")
-    def test_a9_recusar_exclusao_sem_perfil_exigido(self):
-        """🟠 [A9] - RECUSAR EXCLUSÃO: Usuário sem o perfil Administrador ou Gerente."""
-        # O usuário não tem o perfil Administrador ou Gerente. O sistema não
-        # permite a exclusão. [RN13]
-        raise NotImplementedError("Falta o controle de acesso por perfil.")
-
-    @skip("Pendente: definir como simular a falha durante a exclusão.")
-    def test_a9_falha_durante_a_exclusao(self):
-        """🟠 [A9] - RECUSAR EXCLUSÃO: Falha durante a exclusão."""
-        # Ocorre uma falha durante a exclusão. O sistema exibe o motivo, sem
-        # indicar que a exclusão foi concluída. [RN13]
-        raise NotImplementedError("Falta o contrato para simular a falha.")
-
     def test_a6_recusar_cadastro_com_campo_obrigatorio_vazio(self):
         """🟠 [A6] - RECUSAR CADASTRO COM CAMPO OBRIGATÓRIO VAZIO"""
         # O ator inicia o cadastro conforme o [FP]. Em tentativas distintas, deixa
@@ -631,18 +615,24 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
         self.assertEqual(len(self._paineis_gravados()), 1)
 
     def test_a7_recusar_numero_de_serie_ou_potencia_invalidos(self):
-        """🟠 [A7] - RECUSAR NÚMERO DE SÉRIE OU POTÊNCIA INVÁLIDOS"""
-        # O ator informa o Número de Série com espaços antes e depois. O painel é
-        # gravado como "PS-0006", sem os espaços. [RN4]
+        """🟠 [A7] - RECUSAR NÚMERO DE SÉRIE, POTÊNCIA OU VÍNCULOS INVÁLIDOS: Número de Série e Potência"""
+        # O ator inicia o cadastro conforme o [FP]. Em tentativas distintas:
+        # - informa o Número de Série com espaços antes e depois ("   PS-0006   ").
+        #   O painel é gravado como "PS-0006", sem os espaços; [RN4]
         self._tentar_cadastrar({**self._gerar_dados_painel(), "numero_serie": "   PS-0006   "})
         self.assertEqual(self._paineis_gravados()[0]["numero_serie"], "PS-0006")
 
-        # O ator informa um Número de Série com 100 caracteres. O painel é gravado.
+        # - informa um Número de Série com 100 caracteres. O painel é gravado.
         self._tentar_cadastrar({**self._gerar_dados_painel(), "numero_serie": "A" * 100})
         self.assertEqual(len(self._paineis_gravados()), 2)
 
-        # Em tentativas distintas, o cadastro é recusado e o sistema informa o
-        # motivo. [RN4]
+        # - informa o Número de Série só com espaços. O cadastro é recusado; [RN4]
+        # - com 101 caracteres, o cadastro é recusado; [RN4]
+        # - informa um Número de Série que já está cadastrado. O cadastro é
+        #   recusado; [RN4]
+        # - informa a Potência de Pico 0, -10 ou vazia. O cadastro é recusado. [RN4]
+        #
+        # Em cada recusa, o sistema informa o motivo e o painel não é gravado.
         tentativas = (
             ("numero_serie", "     ", "Campo obrigatório."),
             ("numero_serie", "B" * 101, "O Número de Série deve ter até 100 caracteres."),
@@ -655,11 +645,10 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
             with self.subTest(campo=campo, valor=valor):
                 self._tentar_cadastrar({**self._gerar_dados_painel(), campo: valor})
                 self.assertEqual(self._erro_do_campo(campo), mensagem)
-                # O painel não é gravado
                 self.assertEqual(len(self._paineis_gravados()), 2)
 
     def test_a7_modelo_acompanha_a_troca_de_marca(self):
-        """🟠 [A7] - RECUSAR VÍNCULOS INVÁLIDOS: Modelo de outra Marca"""
+        """🟠 [A7] - RECUSAR NÚMERO DE SÉRIE, POTÊNCIA OU VÍNCULOS INVÁLIDOS: Modelo de outra Marca"""
         # O ator seleciona a Marca SolarTech e depois troca para Alfa Solar. A
         # lista de Modelo passa a mostrar só AS-400. [RN2]
         self._acessar("novo")
@@ -668,7 +657,12 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
         self.assertEqual(self._opcoes("modelo"), ["AS-400"])
 
     def test_a7_recusar_inversor_ou_fornecedor_inativados_antes_de_salvar(self):
-        """🟠 [A7] - RECUSAR VÍNCULOS INVÁLIDOS: Inversor ou Fornecedor inativos"""
+        """🟠 [A7] - RECUSAR NÚMERO DE SÉRIE, POTÊNCIA OU VÍNCULOS INVÁLIDOS: Inversor ou Fornecedor inativos"""
+        # Em tentativas distintas, o ator:
+        # - seleciona o Inversor INV-001 e, antes de salvar, outro usuário inativa
+        #   esse Inversor. O cadastro é recusado; [RN3]
+        # - seleciona o Fornecedor Sol Ltda e, antes de salvar, outro usuário
+        #   inativa esse Fornecedor. O cadastro é recusado. [RN3]
         tentativas = (
             ("inversor", "inversores", "codigo", "INV-001", "O inversor selecionado está inativo."),
             ("fornecedor", "fornecedores", "nome", "Fornecedor Sol Ltda", "O fornecedor selecionado está inativo."),
@@ -677,21 +671,25 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
             with self.subTest(campo=campo):
                 self.arquivo_cadastros.write_text(json.dumps(CADASTROS), encoding="utf-8")
 
-                # O ator seleciona o vínculo e, antes de salvar, outro usuário o
-                # inativa. [RN3]
                 self._acessar("novo")
                 self._preencher_formulario(self._gerar_dados_painel())
                 self._inativar(lista, chave, valor)
                 self._clicar("btn_salvar")
 
-                # O cadastro é recusado e o sistema informa o motivo.
+                # Em cada recusa, o sistema informa o motivo e o painel não é gravado.
                 self.assertEqual(self._erro_do_campo(campo), mensagem)
                 self.assertEqual(self._paineis_gravados(), [])
 
     def test_a8_recusar_datas_e_garantias_invalidas(self):
         """🟠 [A8] - RECUSAR DATAS E GARANTIAS INVÁLIDAS"""
         # O ator inicia o cadastro conforme o [FP]. Em tentativas distintas, ele
-        # altera só o que está indicado. [RN5]
+        # altera só o que está indicado:
+        # - informa a Data de Compra sem a Garantia de Compra, ou o inverso;
+        # - informa a Data de Instalação sem a Garantia de Instalação, ou o inverso;
+        # - informa uma Data de Compra posterior à data atual;
+        # - informa a Garantia de Compra ou a Garantia de Instalação negativa;
+        # - informa a Data de Instalação anterior à Data de Compra;
+        # - informa a Data de Entrada em Operação anterior à Data de Instalação.
         tentativas = (
             ("garantia_compra", {"garantia_compra": ""}),
             ("data_compra", {"data_compra": ""}),
@@ -708,7 +706,7 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
             with self.subTest(campo=campo, alteracoes=alteracoes):
                 self._tentar_cadastrar({**self._gerar_dados_painel(), **alteracoes})
 
-                # Em cada tentativa, o sistema recusa e o painel não é gravado.
+                # Em cada tentativa, o sistema recusa e o painel não é gravado. [RN5]
                 self.assertTrue(self._erro_do_campo(campo))
                 self.assertEqual(self._paineis_gravados(), [])
 
@@ -733,3 +731,176 @@ class ManterPaineisSolaresTest(PaineisSolaresTestCase):
         self._clicar("btn_salvar")
         self.assertEqual(self._erro_do_campo("data_compra"), "A Data de Compra não pode ser posterior à data atual.")
         self.assertEqual(self._paineis_gravados()[0]["data_compra"], "2026-04-10")
+
+    def test_a9_recusar_exclusao_do_unico_painel_de_cooperado_ativo(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Único painel de um Cooperado ativo."""
+        ps_0021 = self._painel("PS-0021", "Alfa Solar", "AS-400", "INV-003", "João Lima")
+        self._gravar_paineis([ps_0021])
+
+        # O ator seleciona "Excluir" no único painel do cooperado ativo João Lima
+        # e confirma.
+        self._acao_na_consulta("PS-0021", "Excluir")
+        self._clicar("btn_confirmar")
+
+        # O sistema não exclui o painel, informa o motivo e o painel continua na
+        # consulta. [RN13]
+        mensagem = self._find("mensagem").text
+        self.assertIn("Exclusão não permitida", mensagem)
+        self.assertIn("João Lima", mensagem)
+        self.assertIsNotNone(self._linha_da_consulta("PS-0021"))
+        self.assertEqual(self._paineis_gravados(), [ps_0021])
+
+    @skip("Pendente: definir quais registros contam como histórico do painel (dúvida 3).")
+    def test_a9_recusar_exclusao_de_painel_com_historico(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Painel com histórico."""
+        # Pendente: o painel tem histórico registrado. O sistema recusa a
+        # exclusão. [RN13]
+        raise NotImplementedError("Falta definir o histórico do painel.")
+
+    @skip("Pendente: o vínculo com serviços depende do módulo de serviços.")
+    def test_a9_recusar_exclusao_de_painel_associado_a_servico(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Painel associado a um serviço."""
+        # Pendente: o painel está associado a um serviço. O sistema recusa a
+        # exclusão. [RN13]
+        raise NotImplementedError("Faltam os dados de serviços para preparar o teste.")
+
+    @skip("Pendente: a aplicação não tem autenticação nem perfis de usuário.")
+    def test_a9_recusar_exclusao_sem_perfil_exigido(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Usuário sem o perfil Administrador ou Gerente."""
+        # Pendente: o usuário não tem o perfil Administrador ou Gerente. O
+        # sistema não permite a exclusão. [RN13]
+        raise NotImplementedError("Falta o controle de acesso por perfil.")
+
+    @skip("Pendente: definir como simular a falha durante a exclusão.")
+    def test_a9_falha_durante_a_exclusao(self):
+        """🟠 [A9] - RECUSAR EXCLUSÃO: Falha durante a exclusão."""
+        # Pendente: ocorre uma falha durante a exclusão. O sistema exibe o
+        # motivo, sem indicar que a exclusão foi concluída. [RN13]
+        raise NotImplementedError("Falta o contrato para simular a falha.")
+
+
+# 🟣 [RN1] CAMPOS OBRIGATÓRIOS
+# ---------------------------------------------------------------
+
+# Número de Série, Marca, Modelo, Potência de Pico, Eficiência, Data de
+# Fabricação, Situação, Fornecedor, Inversor conectado e Cooperado são
+# obrigatórios. Com algum deles vazio, o sistema não grava e exibe um alerta
+# específico do campo. (CA #24482, #24483 e #24490)
+
+# O CA #24482 diz que o Cooperado é opcional e a US #24495 exige o vínculo
+# com o Cooperado. Seguimos a decisão do professor na Aula 06: Cooperado
+# obrigatório. A divergência continua registrada nas dúvidas.
+
+# 🟣 [RN2] MARCA E MODELO
+# ---------------------------------------------------------------
+
+# A Marca lista só fabricantes de painéis ativos, em ordem alfabética. O
+# Modelo lista só os modelos da Marca selecionada. (CA #24484 e #24485)
+
+# 🟣 [RN3] INVERSOR, USINA E VÍNCULOS ATIVOS
+# ---------------------------------------------------------------
+
+# A lista de Inversor traz só inversores ativos. O painel é conectado a um
+# Inversor ativo e herda a Usina desse Inversor. O sistema recusa Inversor
+# ou Fornecedor inativos. (CA #24488, #24491 e #35825)
+
+# 🟣 [RN4] NÚMERO DE SÉRIE E POTÊNCIA
+# ---------------------------------------------------------------
+
+# O Número de Série admite até 100 caracteres, desconsidera os espaços no
+# início e no fim, não pode ter só espaços e não pode repetir o de outro
+# painel. A Potência de Pico não pode ser vazia, zero ou negativa.
+# (CA #35822, #35823 e US #24495)
+
+# 🟣 [RN5] DADOS COMPLEMENTARES, DATAS E GARANTIAS
+# ---------------------------------------------------------------
+
+# Os dados complementares são opcionais. Data de Compra e Garantia de
+# Compra são preenchidas juntas ou ficam as duas vazias; o mesmo vale para
+# Data de Instalação e Garantia de Instalação. A Data de Compra não pode ser
+# posterior à data atual. As garantias não podem ser negativas. A Data de
+# Instalação não pode ser anterior à Data de Compra, e a Data de Entrada em
+# Operação não pode ser anterior à Data de Instalação nem à Data de Compra.
+# A edição usa as mesmas regras. (CA #35821, #35824 e #35839)
+
+# 🟣 [RN6] MENSAGEM DO CADASTRO
+# ---------------------------------------------------------------
+
+# Após gravar, o sistema exibe "Painel solar cadastrado com sucesso e
+# vinculado ao Cooperado [Nome]". (CA #24489)
+
+# 🟣 [RN7] COLUNAS E ORDENAÇÃO DA CONSULTA
+# ---------------------------------------------------------------
+
+# A consulta exibe Número de Série, Marca, Modelo, Inversor, Cooperado,
+# Usina e Situação. A Usina é inferida pelo Inversor. A ordem padrão é
+# decrescente de inclusão, e a lista pode ser ordenada pelas colunas.
+# (CA #24499, #24500 e #24501)
+
+# 🟣 [RN8] FILTROS E PAGINAÇÃO
+# ---------------------------------------------------------------
+
+# Filtros: Marca, Modelo, Cooperado, Usina, Fornecedor e Inversor. Filtros
+# aplicados juntos se somam. Paginação de 10, 50, 100 ou Todos, com página
+# atual, total de páginas, total de registros e quantidade por página,
+# mantendo os filtros ao trocar de página. A consulta indica a ausência de
+# resultados e a falha ao obter a lista. (CA #24502, #24503, #35828 e
+# #35829)
+
+# 🟣 [RN9] VISUALIZAÇÃO DO PAINEL
+# ---------------------------------------------------------------
+
+# A visualização apresenta os dados do painel e a aba Histórico de Ordens
+# de Serviço. Abrir e fechar a visualização não altera o painel. Painel
+# inexistente ou excluído gera aviso, sem dados de outro registro.
+# (CA #35830, #35831, #35832 e #35833)
+
+# 🟣 [RN10] EDIÇÃO
+# ---------------------------------------------------------------
+
+# O formulário vem com os dados atuais. O Número de Série é somente para
+# leitura. Inversor e Cooperado podem ser alterados, com validação das
+# novas associações. Após gravar, o sistema exibe "Dados do painel solar
+# atualizados com sucesso" e os novos valores aparecem na consulta.
+# (CA #24510, #24511, #24512, #24513 e #35834)
+
+# 🟣 [RN11] SITUAÇÃO
+# ---------------------------------------------------------------
+
+# A situação do painel pode ser alterada entre Ativo e Inativo, preservando
+# os demais dados. Antes de alterar, o sistema pede confirmação com o
+# Número de Série. Cancelar mantém a situação anterior. (CA #35835 e #35836)
+
+# 🟣 [RN12] EXCLUSÃO
+# ---------------------------------------------------------------
+
+# A exclusão exibe uma confirmação com os dados do Cooperado vinculado. A
+# exclusão física só é permitida para registros "limpos". Ao concluir, o
+# sistema exibe uma mensagem de sucesso. (CA #24520, #24522 e #24523)
+
+# 🟣 [RN13] EXCLUSÃO RECUSADA
+# ---------------------------------------------------------------
+
+# A exclusão é restrita ao perfil Administrador/Gerente. Não há exclusão
+# física se o painel tiver histórico ou for o único vinculado a um
+# Cooperado ativo. Painel associado a um serviço não pode ser excluído. Se
+# a exclusão for recusada ou falhar, o sistema exibe o motivo, sem indicar
+# que foi concluída. (CA #24519, #24521, #35842 e #35844)
+
+
+# DÚVIDAS PARA ESCLARECIMENTO
+# ---------------------------------------------------------------
+
+# 1. O CA #24482 diz que o Cooperado é opcional; a US #24495 exige o
+#    vínculo. Seguimos a decisão da Aula 06 (obrigatório) até a resposta.
+# 2. A US #24526 fala em inativação lógica ao excluir painel vinculado a
+#    cooperado; os CAs #24521 e #24522 permitem a exclusão física de
+#    registros "limpos". O [A5] segue os CAs.
+# 3. Quais registros contam como "histórico" para os CAs #24521 e #24522?
+# 4. O CA #24500 fala em "data de inclusão/fabricação". O cenário usa a
+#    ordem de inclusão.
+# 5. O CA #24503 não diz como os filtros atuam juntos. O cenário considera
+#    que eles se somam.
+# 6. Qual é a unidade das garantias de compra e de instalação (dias, meses
+#    ou anos)?
+# 7. O que acontece com o Modelo já escolhido quando a Marca é trocada?

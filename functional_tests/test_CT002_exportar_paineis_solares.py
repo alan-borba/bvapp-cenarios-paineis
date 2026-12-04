@@ -11,8 +11,11 @@ Requisitos:
 Ator:
 - Usuário do BVapp com acesso à gestão de painéis solares
 
-Testes funcionais automatizados a partir de `CT002_exportar_paineis_solares.py`,
-com Selenium WebDriver.
+Pré-condições:
+- Estão cadastrados 15 painéis, de PS-0101 a PS-0115. De PS-0101 a PS-0112:
+  Marca SolarTech, Inversor INV-001 (Usina Alfa), cooperada Maria Souza.
+  De PS-0113 a PS-0115: Marca Alfa Solar, Inversor INV-003 (Usina Beta),
+  cooperado João Lima.
 
 Autor:
 - Alan Borba
@@ -27,7 +30,9 @@ from selenium.webdriver.support.ui import Select
 
 from .base import PaineisSolaresTestCase
 
-# Pré-condições do cenário
+# Cadastros de apoio, no formato do arquivo dados/cadastros.json. Antes de
+# cada teste, a base (base.py) grava este conteúdo num arquivo temporário.
+# Os 15 painéis do cabeçalho são gravados por _cadastrar_15_paineis.
 CADASTROS = {
     "fabricantes": [
         {"nome": "SolarTech", "ativo": True, "modelos": ["ST-550", "ST-600"]},
@@ -91,7 +96,8 @@ class ExportarPaineisSolaresTest(PaineisSolaresTestCase):
     # ------------------------------------------------------------------
 
     def test_fp_exportar_a_lista_em_csv(self):
-        """🟢 [FP] - FLUXO PRINCIPAL: Exportar a lista em CSV."""
+        """🟢 [FP] - FLUXO PRINCIPAL: EXPORTAR A LISTA EM CSV"""
+        # Estão cadastrados os 15 painéis das pré-condições.
         self._cadastrar_15_paineis()
 
         # O ator acessa a consulta de painéis solares e escolhe 10 por página.
@@ -106,7 +112,9 @@ class ExportarPaineisSolaresTest(PaineisSolaresTestCase):
         linhas = self._ler_csv_baixado()
 
         # O ator abre o arquivo e verifica que a primeira linha traz as colunas
-        # do CA. [RN2]
+        # Número de Série, Potência, Modelo, Fabricante, Fornecedor, Usina,
+        # Inversor, Posse, Situação, Garantia de Compra, Garantia de Instalação,
+        # Data de Instalação e Data de Entrada em Operação. [RN2]
         self.assertEqual(linhas[0], COLUNAS_CSV)
 
         # O ator verifica que o arquivo traz os 15 painéis, e não só os 10 da
@@ -136,6 +144,7 @@ class ExportarPaineisSolaresTest(PaineisSolaresTestCase):
 
     def test_a1_exportar_com_filtros(self):
         """🟠 [A1] - EXPORTAR COM FILTROS"""
+        # Estão cadastrados os 15 painéis das pré-condições.
         self._cadastrar_15_paineis()
 
         # O ator aplica o filtro Usina = Usina Beta na consulta.
@@ -154,14 +163,70 @@ class ExportarPaineisSolaresTest(PaineisSolaresTestCase):
     @skip("Pendente: o aceite do PDF e do Excel está bloqueado no CA #35846 até definirem o conteúdo mínimo")
     def test_a2_exportar_em_pdf_ou_excel(self):
         """🟠 [A2] - EXPORTAR EM PDF OU EXCEL"""
+        # Pendente: o ator escolhe o formato PDF ou Excel e o sistema entrega o
+        # arquivo no formato escolhido. [RN1]
         raise NotImplementedError
 
     @skip("Pendente: a exportação individual é em PDF, que ainda não tem conteúdo definido no CA #35846")
     def test_a3_exportar_um_painel(self):
         """🟠 [A3] - EXPORTAR UM PAINEL"""
+        # Pendente: o ator escolhe um painel e solicita a exportação individual. O
+        # sistema entrega um PDF só com o cadastro escolhido. Se o painel não
+        # existir ou estiver excluído, o sistema informa a indisponibilidade. [RN1]
         raise NotImplementedError
 
     @skip("Pendente: o sistema ainda não tem login nem perfis, e a geração do CSV é imediata")
     def test_a4_exportacao_recusada_em_andamento_ou_com_falha(self):
         """🟠 [A4] - EXPORTAÇÃO RECUSADA, EM ANDAMENTO OU COM FALHA"""
+        # Pendente: sem autorização para consultar a listagem, a exportação é
+        # recusada. Durante a preparação, o botão fica indisponível e o sistema
+        # indica que o arquivo está sendo preparado. Se o arquivo não puder ser
+        # gerado, o sistema informa a falha. [RN5]
         raise NotImplementedError
+
+
+# 🟣 [RN1] FORMATOS
+# ---------------------------------------------------------------
+
+# A exportação da lista oferece PDF e Excel; o CSV é uma opção adicional e
+# não substitui o Excel. A exportação de um painel é em PDF. O arquivo
+# entregue corresponde ao formato pedido. O aceite do PDF e do Excel está
+# bloqueado no próprio CA até definirem o conteúdo mínimo de cada formato.
+# (CA #35846 e #24504)
+
+# 🟣 [RN2] DADOS DO ARQUIVO
+# ---------------------------------------------------------------
+
+# O CSV apresenta Número de Série, Potência, Modelo, Fabricante, Fornecedor,
+# Usina, Inversor, Posse, Situação, Garantia de Compra, Garantia de
+# Instalação, Data de Instalação e Data de Entrada em Operação, com os
+# valores dos painéis selecionados. (CA #35846)
+
+# 🟣 [RN3] RESULTADO COMPLETO DA CONSULTA
+# ---------------------------------------------------------------
+
+# A exportação abrange todos os registros que atendem à consulta, sem se
+# limitar à página exibida. (CA #35846)
+
+# 🟣 [RN4] FILTROS DA EXPORTAÇÃO
+# ---------------------------------------------------------------
+
+# O conjunto exportado respeita os filtros da consulta. Registros que não
+# atendem aos filtros não entram no arquivo. (CA #35846 e #24504)
+
+# 🟣 [RN5] AUTORIZAÇÃO, ANDAMENTO E FALHA
+# ---------------------------------------------------------------
+
+# Exportar exige autorização para consultar a listagem. Durante a
+# preparação, a ação fica indisponível e o usuário é avisado. Se não for
+# possível gerar o arquivo, o sistema informa a falha sem entregar o erro
+# como relatório. (CA #35846)
+
+
+# DÚVIDAS PARA ESCLARECIMENTO
+# ---------------------------------------------------------------
+
+# 1. Consulta sem resultados: o arquivo traz só o cabeçalho, uma mensagem,
+#    ou a exportação é bloqueada?
+# 2. O arquivo deve manter a ordenação escolhida na tela?
+# 3. Qual é a unidade da Potência no arquivo?
